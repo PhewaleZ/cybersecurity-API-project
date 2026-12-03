@@ -65,7 +65,7 @@ async def make_get_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HOSTNA
     return (False, last_error)
 
 
-async def scan_file_av(file_hash: str, httpxclient: httpx.AsyncClient) -> tuple[bool, str| dict]:
+async def scan_file_hash_av(file_hash: str, httpxclient: httpx.AsyncClient) -> tuple[bool, str| dict]:
 
     result = await make_get_request(query_type="HASH", target_detail=file_hash, client=httpxclient)
 
@@ -77,7 +77,7 @@ async def scan_file_av(file_hash: str, httpxclient: httpx.AsyncClient) -> tuple[
         assert isinstance(result[1], str)
         return (False, result[1])
 
-async def scan_ip_av(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.AsyncClient) -> tuple:
+async def scan_ip_av(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.AsyncClient) -> tuple[bool, str| dict]:
 
     if isinstance(target_ip, IPv4Address) is True:
         result = await make_get_request(query_type="IPV4", target_detail=target_ip, client=httpxclient)
@@ -122,7 +122,7 @@ def aggregate_av_results(rec_response: httpx.Response) -> dict:
         details_of_pulses.append({"name":pulse_name,
                                   "id": pulse_id})
         
-    #NOTE: If less than 3 pulses are found then its treated as level 3, as the absence of evidence doesnt mean that the target is clean
+    #NOTE: If less than 3 pulses are found then its treated as level 3, as the absence of evidence doesn't mean that the target is clean
     concern_lvl = ""
     match pulse_count:
         case count if count <= 2:
@@ -145,100 +145,18 @@ def aggregate_av_results(rec_response: httpx.Response) -> dict:
 
     return (formatted_response)
 
-async def make_post_request(target_detail: str, client: httpx.AsyncClient) -> tuple[bool, str|httpx.Response]:
-    last_error = ''
-    load_dotenv()
-    API_KEY= getenv("AV_API_KEY")
-    if API_KEY is None:
-        return (False, "Alienvault API key is None")
-    
-    url=f"https://otx.alienvault.com/api/v1/indicators/submit_url"
-    header = {"X-OTX-API-KEY": API_KEY}
-    data={
-        "url": target_detail
-}
-
-    for _ in range(4):
-        try:
-            response = await client.post(url=url, headers=header, data=data, timeout=30)
-            response.raise_for_status()
-
-        except httpx.TimeoutException:
-            return (False, "Couldn't communicate with the Alienvault's API server, TIMEOUT occured.")
-
-        except httpx.ConnectError:
-            return (False, "Could not connect to the Alienvault's API server.")
-
-        except httpx.HTTPStatusError as e:
-            match e.response.status_code:
-                case 403:
-                    return (False, "Access denied by Alienvault's API server")
-                case 429:
-                    return (False, "The rate limit for the Alienvault's API server has been reached")
-                case 400 | 401 | 404:
-                    return (False, f"The following error has occured with the Alienvault's API query: {str(e)} ")
-                case _:
-                    last_error = f"ALIENVAULT ERROR: HTTP {e.response.status_code}: {e.response.reason_phrase}"
-                    continue
-
-        except httpx.RequestError as e:
-            last_error = f"ALIENVAULT ERROR: {str(e)}"
-            continue
-
-        else:
-            return (True, response)
-    
-    return (False, last_error)
 
 
-async def scan_url_av(target_url: str, scan_type: Literal["LIGHT_URL", "HEAVY_URL"], httpxclient: httpx.AsyncClient) -> tuple[bool, str|dict]:
-
-    if scan_type == "LIGHT_URL":
-        result_check = await make_get_request(query_type="LIGHT_URL", target_detail=target_url,client=httpxclient)
-
-        if result_check[0] is False:
-            assert isinstance(result_check[1], str)
-            return (False, result_check[1])
-        else:
-            assert isinstance(result_check[1], httpx.Response)
-            result_json = result_check[1].json()
-
-        if result_json.get("detail", {}) == "endpoint not found":
-            return (False, "AV API couldnt find the endpoint")
-        else:
-            #NOTE:The variable result_json isnt passed on here as it is only used for the above if statement
-            AV_result = aggregate_av_results(rec_response=result_check[1])
-            return (True, AV_result)
-
+async def scan_url_av(target_url: str, httpxclient: httpx.AsyncClient) -> tuple[bool, str|dict]:
+    result_check = await make_get_request(query_type="LIGHT_URL", target_detail=target_url,client=httpxclient)
+    if result_check[0] is False:
+        assert isinstance(result_check[1], str)
+        return (False, result_check[1])
     else:
-        result_check = await make_post_request(target_detail=target_url, client=httpxclient)
-
-        if result_check[0] is False:
-            assert isinstance(result_check[1], str)
-            return (False, result_check[1]) 
-        else:
-            assert isinstance(result_check[1], httpx.Response)
-            result_json = result_check[1].json() 
-
-        #NOTE: The variable is deliberately overwritten
-        if result_json.get("status", {}) == "ok":
-            link = {"result_link" : "https://otx.alienvault.com/submissions/list"}
-            return (True, link)
-        else:
-            return (False, "The url couldnt be submitted")
-    
-#NOTE: This function acts as a testing function for catching erros and evaluating Alienvaults's endpoine
-def testing_function():
-    API_KEY= getenv("AV_API_KEY")
-    header = {"X-OTX-API-KEY": API_KEY}
-    target=IPv4Address("8.8.8.8")
-
-    url=f"https://otx.alienvault.com/api/v1/indicators/IPv4/{target}/general"
-
-    response = requests.get(url=url, headers=header, timeout=10) # pyright: ignore[reportArgumentType]
-    with open("AV_ip_resp_example.json", "w") as f:
-            json.dump(response.json(), fp=f, indent=2) # type: ignore
-    
-
-if __name__ == "__main__":
-    testing_function()
+        assert isinstance(result_check[1], httpx.Response)
+        result_json = result_check[1].json()
+    if result_json.get("detail", {}) == "endpoint not found":
+        return (False, "AV API couldnt find the endpoint")
+    else:
+        AV_result = aggregate_av_results(rec_response=result_check[1])
+        return (True, AV_result)

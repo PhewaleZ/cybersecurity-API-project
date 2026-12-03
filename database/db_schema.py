@@ -18,13 +18,13 @@ class User(Base):
         unique=True
     )
 
-    user_id: Mapped[UUID] = mapped_column(
+    id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
         primary_key=True,
         default=uuid7
     )
 
-    user_key: Mapped[str] = mapped_column(
+    key: Mapped[str] = mapped_column(
         String(255),
         nullable=False,
         unique=False
@@ -39,7 +39,7 @@ class Log(Base):
     __tablename__ = "logs"
 
     user_id: Mapped[UUID] = mapped_column(
-        ForeignKey("users.user_id"),
+        ForeignKey("users.id"),
         nullable=False)
 
     timestamp: Mapped[datetime] = mapped_column(

@@ -8,14 +8,12 @@ import httpx
 
 
 def _ratio(numerator: int, denominator: int) -> float:
-    """Return a rounded ratio, treating an empty engine/vote set as zero."""
     if denominator <= 0:
         return 0.0
     return round(numerator / denominator, ndigits=2)
 
 
 def _response_json(response: httpx.Response | dict) -> dict:
-    """Accept both an httpx response and an already-decoded JSON object."""
     if isinstance(response, dict):
         return response
     return response.json()
@@ -72,7 +70,7 @@ async def send_request(url: str, headers: dict, client: httpx.AsyncClient, paylo
     
 #NOTE: The scanning ip address VT endpoint accepts both ipv6 and ipv4 addresses
 #The variable scan_type will indicate whether an IP ao domain is being scanned
-async def scan_ip_domain_vt(target_ip_domain: IPv4Address | IPv6Address| str, scan_type: Literal["DOMAIN", "IP"], httpxclient: httpx.AsyncClient) -> tuple[bool, str | dict]:
+async def scan_ip_domain_vt(target: IPv4Address | IPv6Address| str, scan_type: Literal["DOMAIN", "IP"], httpxclient: httpx.AsyncClient) -> tuple[bool, str | dict]:
     load_dotenv(override=True)
     API_KEY = os.getenv("VIRUSTOTALAPI_KEY")
 
@@ -80,9 +78,9 @@ async def scan_ip_domain_vt(target_ip_domain: IPv4Address | IPv6Address| str, sc
         return (False, 'Virus Total API key is None')
 
     if scan_type == 'IP':
-        url = f"https://www.virustotal.com/api/v3/ip_addresses/{target_ip_domain}"
+        url = f"https://www.virustotal.com/api/v3/ip_addresses/{target}"
     elif scan_type == 'DOMAIN':
-        url = f"https://www.virustotal.com/api/v3/domains/{target_ip_domain}"
+        url = f"https://www.virustotal.com/api/v3/domains/{target}"
     else:
         return (False, "scan_type must be 'IP' or 'DOMAIN'")
 
@@ -95,7 +93,7 @@ async def scan_ip_domain_vt(target_ip_domain: IPv4Address | IPv6Address| str, sc
 
     if request_check[0] is True:
         assert not isinstance(request_check[1], str)
-        virus_total_res = aggregate_vt_results_ip_domain(rec_response=request_check[1], target_name=target_ip_domain) 
+        virus_total_res = aggregate_vt_results_ip_domain(rec_response=request_check[1], target_name=target) 
         return (True, virus_total_res)
     else:
         return (False, request_check[1]) # pyright: ignore[reportReturnType]
@@ -140,7 +138,7 @@ def aggregate_vt_results_ip_domain(rec_response: httpx.Response | dict, target_n
     return (formatted_response)
 
 
-async def scan_file_vt(file_hash: str, target_file_name:str, httpxclient: httpx.AsyncClient) -> tuple[bool, str|dict]:
+async def scan_file_hash_vt(file_hash: str, httpxclient: httpx.AsyncClient) -> tuple[bool, str|dict]:
     load_dotenv()
 
     API_KEY = os.getenv("VIRUSTOTALAPI_KEY")
@@ -160,13 +158,13 @@ async def scan_file_vt(file_hash: str, target_file_name:str, httpxclient: httpx.
     #NOTE:if the first index is true, then a response.Request was returned, not a string
     if request_check[0] is True:
         assert not isinstance(request_check[1], str)
-        virus_total_res = aggregate_vt_results_filehash(rec_response=request_check[1], target_name=target_file_name)
+        virus_total_res = aggregate_vt_results_filehash(rec_response=request_check[1], file_hash=file_hash)
         return(True, virus_total_res) 
     else:
         return (False, request_check[1])  # pyright: ignore[reportReturnType]
 
 
-def aggregate_vt_results_filehash(rec_response: httpx.Response | dict, target_name: str) -> dict:
+def aggregate_vt_results_filehash(rec_response: httpx.Response | dict, file_hash: str) -> dict:
     warning: list[str] = []
 
     json_rec_response = _response_json(rec_response)
@@ -213,7 +211,7 @@ def aggregate_vt_results_filehash(rec_response: httpx.Response | dict, target_na
         warning.append("Large number of engines queried by VT's API failed to scan")
 
     formatted_response={
-        "target_file":target_name,
+        "file_hash": file_hash,
         "warnings": warning,
         "details":{
             "community_vote":{
@@ -237,7 +235,7 @@ def aggregate_vt_results_filehash(rec_response: httpx.Response | dict, target_na
 
     return formatted_response
 
-async def scan_url_vt(target_url: str, httpxclient: httpx.AsyncClient):
+async def scan_url_vt(target: str, httpxclient: httpx.AsyncClient):
     load_dotenv()
 
     API_KEY = os.getenv("VIRUSTOTALAPI_KEY")
@@ -247,7 +245,7 @@ async def scan_url_vt(target_url: str, httpxclient: httpx.AsyncClient):
     
     url = "https://www.virustotal.com/api/v3/urls"
 
-    payload = { "url": target_url }
+    payload = { "url": target }
     headers = {
         "accept": "application/json",
         "x-apikey": API_KEY,
@@ -292,7 +290,7 @@ async def scan_url_vt(target_url: str, httpxclient: httpx.AsyncClient):
             await asyncio.sleep(8)
             continue
         elif status == 'completed':
-            virus_total_res = aggregate_vt_results_urlscan(rec_response=response, target_name=target_url)
+            virus_total_res = aggregate_vt_results_urlscan(rec_response=response, target_url=target)
             return (True, virus_total_res)
         else:
             last_status = status or 'unknown'
@@ -302,7 +300,7 @@ async def scan_url_vt(target_url: str, httpxclient: httpx.AsyncClient):
     return (False, f'The api took too long do return a finished response, LAST KNOWN STATUS IS {last_status}')
     
 #info1 stores the url which was scanned
-def aggregate_vt_results_urlscan(rec_response: httpx.Response | dict, target_name: str) -> dict:
+def aggregate_vt_results_urlscan(rec_response: httpx.Response | dict, target_url: str ) -> dict:
     warning: list[str] = []
     json_rec_response = _response_json(rec_response)
     stats = json_rec_response.get("data", {}).get("attributes", {}).get("stats", {})
@@ -324,7 +322,7 @@ def aggregate_vt_results_urlscan(rec_response: httpx.Response | dict, target_nam
     if total_engines > 0 and _ratio(failed_engine_count, total_engines) > 0.35:
         warning.append("Large number of engines queried by VT's API failed to scan")
     formatted_response={
-        "target_url":target_name,
+        "target": target_url,
         "warnings": warning,
         "details":{
             "level3":{
@@ -343,7 +341,7 @@ def aggregate_vt_results_urlscan(rec_response: httpx.Response | dict, target_nam
     }
     return formatted_response
 
-
+#This exists for testing purposes
 if __name__ == "__main__":
     async def stuff():
             async with asyncio.TaskGroup() as tg:

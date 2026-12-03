@@ -6,7 +6,7 @@ import httpx
 import asyncio
 
 #The report_age parameter is used to determine how old the reports retrieved by abuselpdb API can, at max, be
-async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.AsyncClient,report_age=90, ) -> tuple[bool, str|dict]:
+async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.AsyncClient ) -> tuple[bool, str|dict]:
     last_error = ''
     load_dotenv()
     API_KEY=getenv("ABUSELPDB_API_KEY")
@@ -17,8 +17,7 @@ async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.A
     url = 'https://api.abuseipdb.com/api/v2/check'
 
     querystring = {
-        'ipAddress': target_ip,
-        'maxAgeInDays': report_age,
+        'ipAddress': str(target_ip),
             }
 
     headers = {
@@ -35,7 +34,7 @@ async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.A
                     return (False, "Couldn't communicate with the Abuselpdb's API server, TIMEOUT occured.")
                 
                 except httpx.ConnectError:
-                    return (False, "Could not connect to the Abuselpdb's API server.")
+                    return (False, "Couldn't connect to the Abuselpdb's API server.")
             
                 except httpx.HTTPStatusError as e:
                     if e.response is None:
@@ -109,8 +108,8 @@ if __name__ == "__main__":
     async def stuff():
             async with asyncio.TaskGroup() as tg:
                 async with httpx.AsyncClient() as client:
-                    task1 = tg.create_task(scan_ip_apdb(target_ip=IPv4Address("8.8.8.8"), httpxclient=client, report_age=90))
-                    task2 = tg.create_task(scan_ip_apdb(target_ip=IPv4Address("1.1.1.1"), httpxclient=client, report_age=90))
+                    task1 = tg.create_task(scan_ip_apdb(target_ip=IPv4Address("8.8.8.8"), httpxclient=client))
+                    task2 = tg.create_task(scan_ip_apdb(target_ip=IPv4Address("1.1.1.1"), httpxclient=client))
 
                     result1 = await task1
                     result2 = await task2

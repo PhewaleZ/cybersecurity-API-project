@@ -1,0 +1,15 @@
+DONE:
+Removed the urlscanheavy pyd model and its associated endpoint
+Changed the database functions to be async
+Better modularisation as a new utilites file and files within the services directory dedicated to orchestrating their respectivng scan type
+moved authentication into a seperate file
+The main authentication function returns the user a dictionary containing a users id, username and role
+The main authentication function is now a dependancy and the apikey is retrived from the http header with fastapi's Header method
+Pydantic models no longer require the username field
+
+PLANNED:
+Scraping the admin file and making administrative tasks done entirely through endpoints
+continuing to refactor each endpoint
+figure out whats diff about loadenv and getenv
+Allow files to be uploaded, not just the hash
+Eliminate use of the .mappings method, switch entirely to a scalar variant method
