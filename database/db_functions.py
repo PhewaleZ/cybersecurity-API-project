@@ -1,17 +1,23 @@
 from .db_schema import User, Log
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import delete, update, select
-from sqlalchemy.exc import SQLAlchemyError
-async def add_user(db: AsyncSession, user_obj: User):
-    try:
+from sqlalchemy.exc import SQLAlchemyError, IntegrityError
+#NOTE: Role has default false value for added security
+async def add_user(db: AsyncSession, username: str, email: str, hashed_key: str, role: bool = False):
+
+    user_obj = User(username=username, email=email, key=hashed_key, is_admin=role)
+    try:   
         async with db.begin():
-                db.add(user_obj)
+                db.add(User())
                 await db.commit()
                 await db.refresh(user_obj)
+    except IntegrityError:
+        return False, "Duplicate Values"
+    
     except SQLAlchemyError:
-        return False
+        return False, None
     else:
-        return True
+        return True, None
 #This will return the stored hash of that users password
 async def retrieve_user_by_key(db: AsyncSession, key: str):
     try:
@@ -24,6 +30,15 @@ async def retrieve_user_by_key(db: AsyncSession, key: str):
     else:
         return result
 
+async def update_user_username(db: AsyncSession, user_id: str, new_username: str):
+    try:
+        query = update(User).where(User.id==user_id).values(username=new_username)
+        await db.execute(query)
+        await db.commit()
+    except SQLAlchemyError:
+        return False
+    else:
+        return True
 
 #This returns the field in the users "is_admin" column
 async def retrieve_user_authorization(db: AsyncSession, username: str):
@@ -48,9 +63,9 @@ async def delete_user(db: AsyncSession, target_username: str):
         return True
 
 
-async def change_user_key(db: AsyncSession, target_username: str, new_key: str):
+async def update_user_key(db: AsyncSession, user_id: str, new_key: str):
     try:
-        query = update(User).where(User.username == target_username).values(user_key=new_key)
+        query = update(User).where(User.id == user_id).values(user_key=new_key)
         await db.execute(query)
         await db.commit()
     except SQLAlchemyError:
@@ -58,7 +73,17 @@ async def change_user_key(db: AsyncSession, target_username: str, new_key: str):
     else:
         return True
 
-async def change_user_privilege(db: AsyncSession, target_username: str, admn_privilege: bool):
+async def update_user_email(db: AsyncSession, user_id: str, new_email: str):
+    try:
+        query = update(User).where(User.id == user_id).values(email=new_email)
+        await db.execute(query)
+        await db.commit()
+    except SQLAlchemyError:
+        return False
+    else:
+        return True
+
+async def update_user_privilege(db: AsyncSession, target_username: str, admn_privilege: bool):
     try:
         query = update(User).where(User.username == target_username).values(is_admin=admn_privilege)
         await db.execute(query)
@@ -127,3 +152,5 @@ async def retrieve_user_logs(db: AsyncSession, target_userid: str):
         return None
     else:
         return result
+
+    

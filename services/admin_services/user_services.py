@@ -1,0 +1,59 @@
+from pyd_models import CreateUseRequest, UpdateUserRequest
+from sqlalchemy.ext.asyncio import AsyncSession
+from database.db_functions import add_user, update_user_username, update_user_key, update_user_email
+from utilities import hash_password
+from fastapi import HTTPException
+import asyncio
+from typing import Literal
+async def register_user(db: AsyncSession, user: CreateUseRequest) -> None:
+    role: bool = True if user.role == "admin" else False
+    key = hash_password(plaintxt_password=user.key)
+    result = await add_user(db=db, username=user.username, hashed_key=key, email = user.email, role=role)
+    if not result[0] and result[1] == "Duplicate Values" :
+        raise HTTPException(
+            status_code=422,
+            detail="Verify the email and/or username, for duplicate values"
+        )
+    
+    if not result[0] and result[1] != "Duplicate Values":
+        raise HTTPException(
+            status_code=500,
+            detail="An internal database error has occured"
+        )
+
+    if result[0]:
+        return
+
+async def update_user_information(db: AsyncSession, credential: UpdateUserRequest, user_id: str) -> list[dict[str, str]]:
+    tasks = []
+    for cred_key, cred_value in credential.credentials.items():
+        tasks.append(update_credential(db=db, credential=cred_key, new_value=cred_value, user_id=user_id))
+
+    results = asyncio.gather(*tasks)
+
+    return await results
+
+async def update_credential(db: AsyncSession, credential: str, new_value: str, user_id: str) -> dict:
+    match credential:
+        case "username":
+            result = await update_user_username(db=db, user_id=user_id, new_username=new_value)
+            if result:
+                return {"username_result" : "successfully changed"}
+            else:
+                return {"username_result": "username change failed"}
+        case "key":
+            result = await update_user_key(db=db, user_id=user_id, new_key=new_value)
+            if result:
+                return {"key_result": "successfully changed"}
+            else:
+                return {"key_result": "key change failed "}
+        case "email":
+            result = await update_user_email(db=db, user_id=user_id, new_email=new_value)
+            if result:
+                return {"email_result": "successfully changed"}
+            else:
+                return {"email_result": "email change failed"}
+        case _:
+            return {}
+
+async def remove_user(db:AsyncSession, target_user)

@@ -1,3 +1,5 @@
+Version 1 to Version 2
+
 DONE:
 Removed the urlscanheavy pyd model and its associated endpoint
 Changed the database functions to be async
@@ -13,3 +15,5 @@ continuing to refactor each endpoint
 figure out whats diff about loadenv and getenv
 Allow files to be uploaded, not just the hash
 Eliminate use of the .mappings method, switch entirely to a scalar variant method
+support rate limiting
+refactoring the logging file to be more clearer

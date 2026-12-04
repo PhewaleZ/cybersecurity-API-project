@@ -21,7 +21,8 @@ class User(Base):
     id: Mapped[UUID] = mapped_column(
         PG_UUID(as_uuid=True),
         primary_key=True,
-        default=uuid7
+        default=uuid7,
+        unique=True
     )
 
     key: Mapped[str] = mapped_column(
@@ -33,6 +34,11 @@ class User(Base):
     is_admin: Mapped[bool] = mapped_column(
         default=False,
         nullable=False
+    )
+
+    email: Mapped[str] = mapped_column(
+        nullable=False,
+        unique=True
     )
 
 class Log(Base):

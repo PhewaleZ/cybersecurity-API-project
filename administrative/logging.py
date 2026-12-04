@@ -2,7 +2,7 @@ from typing import Literal
 from database.db_schema import Log
 from database.db_functions import record_log, retrieve_all_logs,retrieve_user_logs
 
-def admin_log(data, detail: Literal["new_user", "password_change", "up_priv", "down_priv", "deleted_user"], subject_name):
+def admin_log(data, detail: Literal["new_user", "password_change", "up_priv", "down_priv", "deleted_user", "user_update"], subject_name):
     match detail:
         case "new_user":
             log = {"Data": {
@@ -29,6 +29,10 @@ def admin_log(data, detail: Literal["new_user", "password_change", "up_priv", "d
                                 "Effect": f"A user has been deleted: {data}",
                                 "Done_by": subject_name
                         }}
+        case "user_update":
+            log = {"Data": {
+                    "Effect": f"The following cred"
+            }}
     return log
 
 def scan_log(subject_name: str, scan_result: dict):

@@ -4,6 +4,7 @@ from sqlalchemy import create_engine
 from sqlalchemy.orm import sessionmaker
 from dotenv import load_dotenv
 from os import getenv
+import bcrypt
 
 load_dotenv()
 POSTGRES_PASS = getenv("POSTGRES_PASS")
@@ -55,3 +56,7 @@ def scan_response_template(result: tuple[bool, str|dict[str, str]], service: Lit
 async def get_httpx_session():
     async with httpx.AsyncClient() as client:
         yield client
+
+def hash_password(plaintxt_password: str):
+    hashed_password = bcrypt.hashpw(password=plaintxt_password.encode(), salt=bcrypt.gensalt())
+    return hashed_password.decode()

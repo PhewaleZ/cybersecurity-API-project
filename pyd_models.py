@@ -1,7 +1,8 @@
 from pydantic import BaseModel, field_validator, Field
 from ipaddress import IPv4Address, IPv6Address
 from fastapi import HTTPException
-
+from email_validator import validate_email, EmailNotValidError
+from enum import Enum
 
 class IPRequest(BaseModel):
     target_ip: IPv4Address | IPv6Address
@@ -135,3 +136,57 @@ class DomainRequest(BaseModel):
                     )
         
         return corrected_options
+
+class UserRole(Enum):
+    ADMIN = "admin"
+    USER = "user"
+
+class CreateUseRequest(BaseModel):
+    username: str
+    key: str
+    email: str
+    role: UserRole
+    @field_validator("email")
+    @classmethod
+    def check_email(cls, email: str):
+        try:
+            validate_email(email, check_deliverability=True)
+        except EmailNotValidError:
+            raise HTTPException(
+                status_code=422,
+                detail="Invalid Email"
+            )
+        else:
+            return email
+
+
+
+class UpdateUserRequest(BaseModel):
+    credentials: dict[str, str]
+    #NOTE: There are 3 possible keys, each representing the field the user wants to update
+
+    @field_validator("credentials")
+    @classmethod
+    def check_credentials(cls, credentials: dict[str, str]):
+        valid_keys = {"key", "username", "email"}
+        corrected_credentials = {
+            name: value for name, value in credentials.items() if name in valid_keys
+        }
+
+        if not corrected_credentials:
+            raise HTTPException(
+                status_code=422,
+                detail="No valid credential to be updated was provided"
+            )
+
+        if "email" in corrected_credentials:
+            try:
+                validate_email(corrected_credentials["email"], check_deliverability=True)
+            except EmailNotValidError:
+                raise HTTPException(
+                    status_code=422,
+                    detail="Invalid Email"
+                )
+
+        return corrected_credentials
+        

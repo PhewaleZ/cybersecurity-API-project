@@ -2,19 +2,32 @@ from services.external_api.virustotal import scan_file_hash_vt
 from services.external_api.alienvault import scan_file_hash_av
 from httpx import AsyncClient
 from utilities import scan_response_template
-
+import asyncio
+from typing import Literal
 async def scan_file_hash_service(scan_engines: list[str], target: str, httpxclient: AsyncClient) -> list[dict]:
-    results = []
+    tasks = []
 
-    for engine in scan_engines:
-        match engine:
-            case "virustotal":
-                virustotal_result = await scan_file_hash_vt(file_hash=target, httpxclient=httpxclient)
-                virustotal_result = scan_response_template(result=virustotal_result, service="Virustotal", scan_type="File")
-                results.append(virustotal_result)
-            case "alienvault":
-                alienvault_result = await scan_file_hash_av(file_hash=target, httpxclient=httpxclient)
-                alienvault_result = scan_response_template(result=alienvault_result, service="Alienvault", scan_type="File")
-                results.append(alienvault_result)
+    async with httpxclient as client:
+        for engine in scan_engines:
+            match engine:
+                case "virustotal":
+                    tasks.append(execute_file_hash_scan(target=target, httpxclient=client, engine="virustotal"))
+                case "alienvault":
+                    tasks.append(execute_file_hash_scan(target=target, httpxclient=client, engine="alienvault" ))
 
-    return results
+    results = asyncio.gather(*tasks)
+
+    return await results
+
+async def execute_file_hash_scan(target: str, httpxclient: AsyncClient, engine: Literal["alienvault", "virustotal"]):
+    result = {}
+    match engine:
+        case "virustotal":
+            result = await scan_file_hash_vt(file_hash=target, httpxclient=httpxclient)
+            result = scan_response_template(result=result, service="Virustotal", scan_type="File")
+            
+        case "alienvault":
+            result = await scan_file_hash_av(file_hash=target, httpxclient=httpxclient)
+            result = scan_response_template(result=result, service="Alienvault", scan_type="File")
+
+    return result
