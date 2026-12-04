@@ -15,7 +15,7 @@ async def scan_file_hash_service(scan_engines: list[str], target: str, httpxclie
                 case "alienvault":
                     tasks.append(execute_file_hash_scan(target=target, httpxclient=client, engine="alienvault" ))
 
-    results = asyncio.gather(*tasks)
+        results = asyncio.gather(*tasks)
 
     return await results
 

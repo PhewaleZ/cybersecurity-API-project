@@ -8,7 +8,8 @@ moved authentication into a seperate file
 The main authentication function returns the user a dictionary containing a users id, username and role
 The main authentication function is now a dependancy and the apikey is retrived from the http header with fastapi's Header method
 Pydantic models no longer require the username field
-
+Refactored the logging file to be more clear
+Logging is now done in the background even after the response has been sent to the user
 PLANNED:
 Scraping the admin file and making administrative tasks done entirely through endpoints
 continuing to refactor each endpoint

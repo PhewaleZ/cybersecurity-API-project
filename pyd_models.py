@@ -162,6 +162,7 @@ class CreateUseRequest(BaseModel):
 
 
 class UpdateUserRequest(BaseModel):
+    target_user_id: str
     credentials: dict[str, str]
     #NOTE: There are 3 possible keys, each representing the field the user wants to update
 

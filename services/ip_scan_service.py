@@ -20,7 +20,7 @@ async def scan_ip_service(scan_engines: list[str], target: IPv6Address|IPv4Addre
                 case "alienvault":
                     tasks.append(execute_ip_scan(target=target, httpxclient=client, engine="alienvault"))
 
-    results = asyncio.gather(*tasks)
+        results = asyncio.gather(*tasks)
 
     return await results
 

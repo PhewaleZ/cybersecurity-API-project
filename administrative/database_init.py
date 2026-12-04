@@ -1,56 +1,59 @@
-from database.db_schema import User,Base,Log
-import bcrypt
-from database.database import SessionLocal, engine
+import asyncio
 from os import getenv
+
+import bcrypt
 from sqlalchemy.exc import IntegrityError
-from sys import exit
 
-class LengthError(BaseException):
-    pass
+from database.database import AsyncSessionLocal, engine
+from database.db_schema import Base, User
 
-def initialize_database():
-    try:
-        username = getenv("INITIAL_USERNAME")
-        password= getenv("INITIAL_KEY")
 
-        if not username or not password:
-            print("Please ensure all relevant environmental variable have been filled out, username and/or password is missing")
-            raise Exception
+async def initialize_database() -> None:
+    username = getenv("INITIAL_USERNAME", "")
+    password = getenv("INITIAL_KEY", "")
+    email = getenv("INITIAL_EMAIL", "")
 
-        if len(username) >= 15:
-            raise LengthError
-        
-    except Exception as err:
-        print(f"The database initialization script failed: {err}\n Please ensure environmental variables have been properly filled out")
-        exit(1)
+    missing_values = [
+        name
+        for name, value in (
+            ("INITIAL_USERNAME", username),
+            ("INITIAL_KEY", password),
+            ("INITIAL_EMAIL", email),
+        )
+        if not value
+    ]
+    if missing_values:
+        raise ValueError(f"Missing required environment values: {', '.join(missing_values)}")
 
-    except LengthError:
-        print(f"The database initialization script failed:The username is too long, The amount of characters should be below 15 ")
-        exit(1)
+    if len(username) >= 15:
+        raise ValueError("INITIAL_USERNAME must be shorter than 15 characters")
 
-    byte_password = password.encode()
-    salt = bcrypt.gensalt()
-    password_hash = bcrypt.hashpw(password=byte_password, salt=salt)
-    password_hash = password_hash.decode()
+    password_hash = bcrypt.hashpw(
+        password.encode("utf-8"), bcrypt.gensalt()
+    ).decode("utf-8")
 
-    Base.metadata.create_all(bind=engine)
+    async with engine.begin() as connection:
+        await connection.run_sync(Base.metadata.create_all)
 
-    db = SessionLocal()
+    async with AsyncSessionLocal() as db:
+        user = User(
+            username=username,
+            key=password_hash,
+            email=email,
+            is_admin=True,
+        )
 
-    try:
-        user = User(username=username,
-            user_key=password_hash,
-            is_admin=True)
-
-        db.add(user)
-        db.commit()
-
-    #This part prevents any error caused by the intended "first account" already existing
-    except IntegrityError:
-        pass
-    finally:
-        db.close()
+        try:
+            db.add(user)
+            await db.commit()
+        except IntegrityError:
+            # The bootstrap account may already exist when initialization is rerun.
+            await db.rollback()
 
     print("Tables have been created")
-if "__main__" == __name__:
-    initialize_database()
+
+if __name__ == "__main__":
+    try:
+        asyncio.run(initialize_database())
+    except ValueError as error:
+        raise SystemExit(f"The database initialization script failed: {error}") from error

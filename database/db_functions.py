@@ -21,7 +21,6 @@ async def add_user(db: AsyncSession, username: str, email: str, hashed_key: str,
 #This will return the stored hash of that users password
 async def retrieve_user_by_key(db: AsyncSession, key: str):
     try:
-
         query = select(User).where(User.key==key)
         result = await db.execute(query)
         result = result.scalar_one_or_none()
@@ -30,6 +29,25 @@ async def retrieve_user_by_key(db: AsyncSession, key: str):
     else:
         return result
 
+async def retrieve_user_by_id(db: AsyncSession, user_id: str):
+    try:
+        query = select(User).where(User.id==user_id)
+        result = await db.execute(query)
+        result = result.scalar_one_or_none()
+    except SQLAlchemyError:
+        return None
+    else:
+        return result
+
+async def retrieve_user_by_username(db: AsyncSession, username: str):
+    try:
+        query = select(User).where(User.username==username)
+        result = await db.execute(query)
+        result = result.scalar_one_or_none()
+    except SQLAlchemyError:
+        return None
+    else:
+        return result
 async def update_user_username(db: AsyncSession, user_id: str, new_username: str):
     try:
         query = update(User).where(User.id==user_id).values(username=new_username)
@@ -54,13 +72,14 @@ async def retrieve_user_authorization(db: AsyncSession, username: str):
 
 async def delete_user(db: AsyncSession, target_username: str):
     try:
-        query = delete(User).where(User.username==target_username)
-        await db.execute(query)
+        query = delete(User).where(User.username==target_username).returning(User.id)
+        result = await db.execute(query)
+        deleted_user_id = result.scalar_one_or_none()
         await db.commit()
     except SQLAlchemyError:
         return False
     else:
-        return True
+        return deleted_user_id is not None
 
 
 async def update_user_key(db: AsyncSession, user_id: str, new_key: str):

@@ -1,10 +1,12 @@
 from pyd_models import CreateUseRequest, UpdateUserRequest
 from sqlalchemy.ext.asyncio import AsyncSession
-from database.db_functions import add_user, update_user_username, update_user_key, update_user_email
+from sqlalchemy import select
+from sqlalchemy.exc import SQLAlchemyError
+from database.db_functions import add_user, delete_user, update_user_username, update_user_key, update_user_email, retrieve_user_by_id, retrieve_user_by_username
 from utilities import hash_password
 from fastapi import HTTPException
 import asyncio
-from typing import Literal
+from database.db_schema import User
 async def register_user(db: AsyncSession, user: CreateUseRequest) -> None:
     role: bool = True if user.role == "admin" else False
     key = hash_password(plaintxt_password=user.key)
@@ -26,14 +28,23 @@ async def register_user(db: AsyncSession, user: CreateUseRequest) -> None:
 
 async def update_user_information(db: AsyncSession, credential: UpdateUserRequest, user_id: str) -> list[dict[str, str]]:
     tasks = []
+
+    user = await retrieve_user_by_id(db=db, user_id=credential.target_user_id)
+
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="The user to have their privileges changed does not exist"
+        )
+
     for cred_key, cred_value in credential.credentials.items():
-        tasks.append(update_credential(db=db, credential=cred_key, new_value=cred_value, user_id=user_id))
+        tasks.append(update_credential_field(db=db, credential=cred_key, new_value=cred_value, user_id=user_id))
 
     results = asyncio.gather(*tasks)
 
     return await results
 
-async def update_credential(db: AsyncSession, credential: str, new_value: str, user_id: str) -> dict:
+async def update_credential_field(db: AsyncSession, credential: str, new_value: str, user_id: str) -> dict:
     match credential:
         case "username":
             result = await update_user_username(db=db, user_id=user_id, new_username=new_value)
@@ -56,4 +67,18 @@ async def update_credential(db: AsyncSession, credential: str, new_value: str, u
         case _:
             return {}
 
-async def remove_user(db:AsyncSession, target_user)
+async def remove_user(db: AsyncSession, target_username: str) -> None:   
+    user = retrieve_user_by_username(db=db, username=target_username)
+
+    if not user:
+        raise HTTPException(
+            status_code=404,
+            detail="The user to delete does not exist",
+        )
+
+    result = await delete_user(db=db, target_username=target_username)
+    if not result:
+        raise HTTPException(
+            status_code=500,
+            detail="An internal database error has occurred while deleting the user",
+        )

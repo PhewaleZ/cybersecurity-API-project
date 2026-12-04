@@ -1,17 +1,17 @@
-from fastapi import FastAPI, Depends, APIRouter, HTTPException
+from typing import Any, Literal
+from fastapi import FastAPI, Depends, APIRouter, BackgroundTasks, HTTPException
 from utilities import get_db, get_httpx_session
 from services.ip_scan_service import scan_ip_service
 from services.domain_scan_service import scan_domain_service
 from services.security_service import authenticate_user
 from services.filehash_scan_service import scan_file_hash_service
 from services.url_scan_service import scan_url_service
-from services.admin_services.user_services import register_user, update_user_information
+from services.admin_services.user_services import register_user, remove_user, update_user_information
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy.orm import Session
+from database.database import AsyncSessionLocal
 from pyd_models import IPRequest,FileHashRequest,DomainRequest, URLRequest, CreateUseRequest, UpdateUserRequest
-from administrative.logging import create_log
+from administrative.logging import LogDetail, create_log
 import httpx
-
 api = FastAPI(
     title="Cybersecurity API",
     description="A cybersecurity IOC lookup API project made by 'Phewale Zembe'",
@@ -20,8 +20,29 @@ api = FastAPI(
 
 router = APIRouter(prefix="/api/v1")
 
+
+async def _write_log_in_background(
+    log_type: Literal["administrative", "scan_result"],
+    log_detail: LogDetail,
+    subject_name: str,
+    subject_id: str,
+    scan_result: dict[str, Any] | None = None,
+    admin_data: str = "",
+) -> None:
+    async with AsyncSessionLocal() as db:
+        await create_log(
+            log_type=log_type,
+            log_detail=log_detail,
+            subject_name=subject_name,
+            subject_id=subject_id,
+            db=db,
+            scan_result=scan_result,
+            admin_data=admin_data,
+        )
+
+
 @router.post("/scans/ipscans", tags=["scans", "IP"], summary="Allows users to conduct an IOC lookup on an IP address")
-async def scan_ip(request: IPRequest,db:AsyncSession = Depends(get_db), httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+async def scan_ip(request: IPRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
     user_id = user_credentials.get("user_id")
     username = user_credentials.get("username")
 
@@ -30,28 +51,44 @@ async def scan_ip(request: IPRequest,db:AsyncSession = Depends(get_db), httpxcli
     
     results = await scan_ip_service(scan_engines=request.scan_engines, target=request.target_ip, httpxclient=httpxclient)
 
-    create_log(log_type="scan_result", log_detail="standard_scan", subject_name=username, subject_id=user_id, db=db,scan_result=results)
-
+    for result in results:
+        background_tasks.add_task(
+            _write_log_in_background,
+            log_type="scan_result",
+            log_detail="standard_scan",
+            subject_name=username,
+            subject_id=user_id,
+            scan_result=result,
+        )
+        
     return {"results": results}
 
 
 @router.post("/scans/filescans/hash", tags=["scans", "file"], summary="Allows users to conduct an IOC lookup on a file hash")
-async def scan_file_hash(request: FileHashRequest,db: AsyncSession = Depends(get_db), httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
-    
+async def scan_file_hash(request: FileHashRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+
     user_id = user_credentials.get("user_id")
     username = user_credentials.get("username")
 
     assert user_id is not None
     assert username is not None
     
-    results = scan_file_hash_service(scan_engines=request.scan_engines, target=request.target_hash, httpxclient=httpxclient)
-    create_log(log_type="scan_result", log_detail="standard_scan", subject_name=username, subject_id=user_id, db=db, scan_result=results)
+    results = await scan_file_hash_service(scan_engines=request.scan_engines, target=request.target_hash, httpxclient=httpxclient)
+
+    for result in results:
+        background_tasks.add_task(
+            _write_log_in_background,
+            log_type="scan_result",
+            log_detail="standard_scan",
+            subject_name=username,
+            subject_id=user_id,
+            scan_result=result,
+        )
     
     return {"results": results}
 
 @router.post("/scans/urlscans", tags=["scans", "url"], summary="Allows users to conduct an IOC lookup on a URL")
-async def scan_url(request: URLRequest, db:Session = Depends(get_db), httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
-    
+async def scan_url(request: URLRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
     username = user_credentials.get("username")
     user_id = user_credentials.get("user_id")
 
@@ -59,13 +96,20 @@ async def scan_url(request: URLRequest, db:Session = Depends(get_db), httpxclien
     assert username is not None
 
     results = await scan_url_service(scan_engines=request.scan_engines, target=request.target_url, httpxclient=httpxclient)
-    
-    create_log(log_type="scan_result", log_detail="standard_scan", subject_name=username, subject_id=user_id, db=db, scan_result=results)
-
+    for result in results:
+        background_tasks.add_task(
+            _write_log_in_background,
+            log_type="scan_result",
+            log_detail="standard_scan",
+            subject_name=username,
+            subject_id=user_id,
+            scan_result=result,
+        )
+        
     return {"results": results}
 
 @router.post("/scans/domainscans", tags=["scans", "domain"], summary="Allows users to conduct an IOC lookup on a domain")
-async def scan_domain(request: DomainRequest,db: AsyncSession = Depends(get_db), httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+async def scan_domain(request: DomainRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
     user_id = user_credentials.get("user_id")
     username = user_credentials.get("username")
 
@@ -73,13 +117,20 @@ async def scan_domain(request: DomainRequest,db: AsyncSession = Depends(get_db),
     assert username is not None
 
     results = await scan_domain_service(scan_engines=request.scan_engines, target=request.target_domain, httpxclient=httpxclient)
-
-    create_log(log_type="scan_result", log_detail="standard_scan", subject_name=username, subject_id=user_id, db=db, scan_result=results)
-
+    for result in results:
+        background_tasks.add_task(
+            _write_log_in_background,
+            log_type="scan_result",
+            log_detail="standard_scan",
+            subject_name=username,
+            subject_id=user_id,
+            scan_result=result,
+        )
+        
     return {"results": results}
 
 @router.post("/admin/users", tags=["administrative", "user_management"], summary="Allows an admin user to create a new user")
-async def create_user(request: CreateUseRequest, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
+async def create_user(request: CreateUseRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
 
     user_id = user_credentials.get("user_id")
     username = user_credentials.get("username")
@@ -96,12 +147,20 @@ async def create_user(request: CreateUseRequest, db: AsyncSession = Depends(get_
 
     await register_user(db=db, user=request)
 
-    create_log(log_type="administrative", log_detail="new_user", subject_name=username, subject_id=user_id, db=db, scan_result={"new_user": request.username})
+    #For the creation of a user, the username, not an id is used
+    background_tasks.add_task(
+        _write_log_in_background,
+        log_type="administrative",
+        log_detail="new_user",
+        subject_name=username,
+        subject_id=user_id,
+        admin_data=request.username,
+    )
 
     return {"Confirmation": "The user was successfully registered"}
 
 @router.patch("/admin/users", tags=["administrative", "user_management"], summary="Allows an admin user to update their own credentials or another user's credentials")
-async def update_credentials(request: UpdateUserRequest, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
+async def update_credentials(request: UpdateUserRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
     user_id = user_credentials.get("user_id")
     username = user_credentials.get("username")
     is_admin: bool = user_credentials.get("is_admin", False)
@@ -115,21 +174,44 @@ async def update_credentials(request: UpdateUserRequest, db: AsyncSession = Depe
     assert user_id is not None
     assert username is not None
 
-    results = await update_user_information(db=db, credential=request, user_id=user_id)
+    results = await update_user_information(db=db, credential=request, user_id=request.target_user_id)
 
-    create_log(log_detail="")
+
+    background_tasks.add_task(
+        _write_log_in_background,
+        log_type="administrative",
+        log_detail="user_update",
+        subject_name=username,
+        subject_id=user_id,
+        admin_data=request.target_user_id,
+    )
+    
     return {"results": results}
 
-@router.delete("/admin/users/{target_username}", tags=["administrative", "user_management"], summary="Allows an admin user to delete a user"):
-async def delete_user(target_username:str,user_credentials: dict = Depends(authenticate_user)):
+@router.delete("/admin/users/{target_username}", tags=["administrative", "user_management"], summary="Allows an admin user to delete a user")
+async def delete_user(target_username: str, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
+    
     user_id = user_credentials.get("user_id")
     username = user_credentials.get("username")
     is_admin: bool = user_credentials.get("is_admin", False)
-    
-    if not is_admin:
-            raise HTTPException(
-                status_code=401,
-                detail="You are not authorized to do this"
-            )
 
-    #NOTE: continue from here
+    if not is_admin:
+        raise HTTPException(
+            status_code=401,
+            detail="You are not authorized to do this",
+        )
+
+    assert user_id is not None
+    assert username is not None
+
+    await remove_user(db=db, target_username=target_username)
+    background_tasks.add_task(
+        _write_log_in_background,
+        log_type="administrative",
+        log_detail="deleted_user",
+        subject_name=username,
+        subject_id=user_id,
+        admin_data=target_username,
+    )
+
+    return {"Confirmation": "The user was successfully deleted"}
