@@ -1,6 +1,5 @@
 from services.external_api.virustotal import scan_url_vt
 from services.external_api.alienvault import scan_url_av
-from ipaddress import IPv4Address,IPv6Address
 from httpx import AsyncClient
 from utilities import scan_response_template
 from typing import Literal

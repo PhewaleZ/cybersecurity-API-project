@@ -1,15 +1,17 @@
-from fastapi import FastAPI, Depends, APIRouter, BackgroundTasks, HTTPException
-from utilities import _write_log_in_background, get_db, get_httpx_session
+from fastapi import FastAPI, Depends, APIRouter, BackgroundTasks, HTTPException, UploadFile
+from utilities import _write_log_in_background, get_db, get_httpx_session, validate_file
 from services.ip_scan_service import scan_ip_service
 from services.domain_scan_service import scan_domain_service
 from services.security_service import authenticate_user
-from services.filehash_scan_service import scan_file_hash_service
+from services.file_scan_service import scan_file_hash_service
 from services.url_scan_service import scan_url_service
 from services.admin_services.user_services import register_user, remove_user, update_user_information, list_administrators, list_all_users
 from services.admin_services.logging_services import list_all_logs, list_user_logs
 from sqlalchemy.ext.asyncio import AsyncSession
-from pyd_models import IPRequest,FileHashRequest,DomainRequest, URLRequest, CreateUseRequest, UpdateUserRequest
+from pyd_models import IPRequest,FileHashRequest,DomainRequest, URLRequest, CreateUseRequest, UpdateUserRequest, FileRequest
 import httpx
+from os import getenv
+from dotenv import load_dotenv
 api = FastAPI(
     title="Cybersecurity API",
     description="A cybersecurity IOC lookup API project made by 'Phewale Zembe'",
@@ -64,6 +66,19 @@ async def scan_file_hash(request: FileHashRequest, background_tasks: BackgroundT
     
     return {"results": results}
 
+#NOTE: IMPLEMENT STRICTER RATE LIMITING FOR THIS ENDPOINT
+@router.post("/scans/filescans/files", tags=["scans", "file"], summary="Allows users to upload a file and have it sent to external API's ")
+async def scan_file(file: UploadFile, request:FileRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
+    user_id = user_credentials.get("user_id")
+    username = user_credentials.get("username")
+
+    assert user_id is not None
+    assert username is not None
+    #Files greater than 32MB are rejected
+    validate_file(file=file)
+
+    #NOTE: CONTINUE FROM HERE
+
 @router.post("/scans/urlscans", tags=["scans", "url"], summary="Allows users to conduct an IOC lookup on a URL")
 async def scan_url(request: URLRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
     username = user_credentials.get("username")
@@ -106,6 +121,7 @@ async def scan_domain(request: DomainRequest, background_tasks: BackgroundTasks,
         
     return {"results": results}
 
+
 @router.post("/admin/users", tags=["administrative", "user_management"], summary="Allows an admin user to create a new user")
 async def create_user(request: CreateUseRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
 
@@ -115,7 +131,7 @@ async def create_user(request: CreateUseRequest, background_tasks: BackgroundTas
 
     if not is_admin:
         raise HTTPException(
-            status_code=401,
+            status_code=403,
             detail="You are not authorized to do this"
         )
 
@@ -144,7 +160,7 @@ async def update_credentials(request: UpdateUserRequest, background_tasks: Backg
 
     if not is_admin:
             raise HTTPException(
-                status_code=401,
+                status_code=403,
                 detail="You are not authorized to do this"
             )
 
@@ -174,7 +190,7 @@ async def delete_user(target_username: str, background_tasks: BackgroundTasks, d
 
     if not is_admin:
         raise HTTPException(
-            status_code=401,
+            status_code=403,
             detail="You are not authorized to do this",
         )
 
@@ -200,7 +216,7 @@ async def view_all_administrators(user_credentials: dict = Depends(authenticate_
     is_admin: bool = user_credentials.get("is_admin", False)
     if not is_admin:
         raise HTTPException(
-            status_code=401,
+            status_code=403,
             detail="You are not authorized to do this",
         )
     
@@ -218,7 +234,7 @@ async def view_all_users(user_credentials: dict = Depends(authenticate_user), db
     is_admin: bool = user_credentials.get("is_admin", False)
     if not is_admin:
         raise HTTPException(
-            status_code=401,
+            status_code=403,
             detail="You are not authorized to do this",
         )
     
@@ -236,7 +252,7 @@ async def view_all_logs(user_credentials: dict = Depends(authenticate_user), db:
     is_admin: bool = user_credentials.get("is_admin", False)
     if not is_admin:
         raise HTTPException(
-            status_code=401,
+            status_code=403,
             detail="You are not authorized to do this",
         )
     
@@ -254,7 +270,7 @@ async def view_user_logs(target_username:str, user_credentials: dict = Depends(a
     is_admin: bool = user_credentials.get("is_admin", False)
     if not is_admin:
         raise HTTPException(
-            status_code=401,
+            status_code=403,
             detail="You are not authorized to do this",
         )
     

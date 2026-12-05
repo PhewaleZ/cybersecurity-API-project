@@ -13,11 +13,20 @@ Logging is now done in the background even after the response has been sent to t
 Added versioning
 Added email column to database, for potential future use
 Removed database.py file
+Scraping the admin file and making administrative tasks done entirely through endpoints
+Logging file is now clearer and easier to understand
 
 PLANNED:
-Scraping the admin file and making administrative tasks done entirely through endpoints
 continuing to refactor each endpoint
-figure out whats the difference about loadenv and getenv
 Allow files to be uploaded, not just the hash
 Implement rate limiting
-refactoring the logging file to be more clearer
+Allow emails to be sent to users when one of thier credentials are changeds
+
+
+VERSION 2 TO 3
+
+DONE:
+
+PLANNED:
+Allowing batch files to be uploaded
+Utilizing HIBP free endpoint, to allow users to send a single or batch of passwords to be checked

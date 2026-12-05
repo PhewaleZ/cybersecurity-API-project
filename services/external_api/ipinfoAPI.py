@@ -15,7 +15,7 @@ async def make_request(
 
     last_error = ''
 
-    if is_own_ip is False:
+    if not is_own_ip:
         url = f"https://api.ipinfo.io/lite/{target_ip}?token={API_KEY}"
     else:
         url = f"https://api.ipinfo.io/lite/me?token={API_KEY}"
@@ -77,7 +77,7 @@ async def Ipinfoscan(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.Asy
     load_dotenv(override=True)
     API_KEY = getenv("IPINFO_API_KEY")
     
-    if API_KEY is None:
+    if not API_KEY:
         return (False, 'IPINFO API key is None')
     
     response_check = await make_request(API_KEY=API_KEY, is_own_ip=False, target_ip=target_ip, client=httpxclient)
@@ -89,41 +89,3 @@ async def Ipinfoscan(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.Asy
     else:
         assert isinstance(response_check[1], str)
         return (False, response_check[1])
-
-
-#NOTE: These 2 function are for testing
-def testing_function():
-    load_dotenv()
-    API_key = getenv("IPINFO_API_KEY")
-
-    url= f'https://api.ipinfo.io/lite/87.120.104.69?token={API_key}'
-
-    try:
-        response = requests.get(url=url, timeout=10)
-    except:
-        print("ERROR HAS OCCURED")
-        return 1
-    
-    json_response = response.json()
-
-    with open('errtesting.json', 'w') as f:
-        json.dump(obj=json_response, fp=f, indent=4)
-
-if __name__ == "__main__":
-    async def stuff():
-            async with asyncio.TaskGroup() as tg:
-                async with httpx.AsyncClient() as client:
-                    task1 = tg.create_task(Ipinfoscan(IPv4Address("8.8.8.8"), client))
-                    task2 = tg.create_task(Ipinfoscan(IPv4Address("1.1.1.1"), client))
-
-                    result1 = await task1
-                    result2 = await task2
-
-            results = [result1, result2]
-
-            print(results, "\n")
-            with open("asynctest1.json", "w") as file:
-                json.dump(results, fp=file, indent=4 )
-            
-
-    asyncio.run(stuff())

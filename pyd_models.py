@@ -70,6 +70,9 @@ class FileHashRequest(BaseModel):
         
         return corrected_scan_engines
 
+class FileRequest(BaseModel):
+    file_password: str | None
+
 class URLRequest(BaseModel):
     target_url: str
     scan_engines: list[str]
@@ -158,8 +161,6 @@ class CreateUseRequest(BaseModel):
             )
         else:
             return email
-
-
 
 class UpdateUserRequest(BaseModel):
     target_user_id: str

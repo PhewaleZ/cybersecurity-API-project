@@ -11,7 +11,7 @@ async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.A
     load_dotenv()
     API_KEY=getenv("ABUSELPDB_API_KEY")
 
-    if API_KEY is None:
+    if not API_KEY:
         return (False, "The abuselpdb API key is None")
 
     url = 'https://api.abuseipdb.com/api/v2/check'
@@ -70,7 +70,7 @@ def aggregate_apdb_results(rec_response: httpx.Response) -> dict:
     abpdb_score = data.get("abuseConfidenceScore")
     concern = None
 
-    if abpdb_score is not None:
+    if abpdb_score:
         match abpdb_score:
             case x if 0 <= x < 20:
                 concern = "level 3"
@@ -102,23 +102,3 @@ def aggregate_apdb_results(rec_response: httpx.Response) -> dict:
     }
 
     return formatted_response
-
-#This function is for testing purposes only
-if __name__ == "__main__":
-    async def stuff():
-            async with asyncio.TaskGroup() as tg:
-                async with httpx.AsyncClient() as client:
-                    task1 = tg.create_task(scan_ip_apdb(target_ip=IPv4Address("8.8.8.8"), httpxclient=client))
-                    task2 = tg.create_task(scan_ip_apdb(target_ip=IPv4Address("1.1.1.1"), httpxclient=client))
-
-                    result1 = await task1
-                    result2 = await task2
-
-            results = [result1, result2]
-
-            print(results, "\n")
-            with open("asynctest1.json", "w") as file:
-                json.dump(results, fp=file, indent=4 )
-            
-
-    asyncio.run(stuff())

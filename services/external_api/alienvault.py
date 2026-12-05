@@ -5,13 +5,13 @@ from typing import Literal
 from  ipaddress import IPv4Address, IPv6Address
 import httpx
 #NOTE: The parameter "target_detail" holds the actual target of the scan
-async def make_get_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HOSTNAME", "HASH", "LIGHT_URL"], target_detail: str|IPv6Address|IPv4Address, client: httpx.AsyncClient ) -> tuple[bool, str|httpx.Response]:
+async def send_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HOSTNAME", "HASH", "LIGHT_URL"], target_detail: str|IPv6Address|IPv4Address, client: httpx.AsyncClient ) -> tuple[bool, str|httpx.Response]:
     url = ''
     last_error = ''
     load_dotenv()
     API_KEY= getenv("AV_API_KEY")
 
-    if API_KEY is None:
+    if not API_KEY:
         return (False, "The alienvault API key is None")
     
     header = {"X-OTX-API-KEY": API_KEY}
@@ -67,9 +67,9 @@ async def make_get_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HOSTNA
 
 async def scan_file_hash_av(file_hash: str, httpxclient: httpx.AsyncClient) -> tuple[bool, str| dict]:
 
-    result = await make_get_request(query_type="HASH", target_detail=file_hash, client=httpxclient)
+    result = await send_request(query_type="HASH", target_detail=file_hash, client=httpxclient)
 
-    if result[0] is True:
+    if result[0]:
         assert isinstance(result[1], httpx.Response)
         av_result = aggregate_av_results(rec_response=result[1])
         return (True, av_result)
@@ -79,12 +79,12 @@ async def scan_file_hash_av(file_hash: str, httpxclient: httpx.AsyncClient) -> t
 
 async def scan_ip_av(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.AsyncClient) -> tuple[bool, str| dict]:
 
-    if isinstance(target_ip, IPv4Address) is True:
-        result = await make_get_request(query_type="IPV4", target_detail=target_ip, client=httpxclient)
+    if isinstance(target_ip, IPv4Address):
+        result = await send_request(query_type="IPV4", target_detail=target_ip, client=httpxclient)
     else:
-        result = await make_get_request(query_type="IPV6", target_detail=target_ip, client=httpxclient)
+        result = await send_request(query_type="IPV6", target_detail=target_ip, client=httpxclient)
 
-    if result[0] is True:
+    if result[0]:
         assert isinstance(result[1], httpx.Response)
         av_result = aggregate_av_results(rec_response=result[1])
         return (True, av_result)
@@ -93,9 +93,9 @@ async def scan_ip_av(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.Asy
         return (False, result[1])
 
 async def scan_domain_av(target_domain: str, httpxclient: httpx.AsyncClient) -> tuple[bool, str|dict]:
-    result = await make_get_request(query_type="DOMAIN", target_detail=target_domain, client=httpxclient)
+    result = await send_request(query_type="DOMAIN", target_detail=target_domain, client=httpxclient)
 
-    if result[0] is True:
+    if result[0]:
         assert isinstance(result[1], httpx.Response)
         av_result = aggregate_av_results(rec_response=result[1])
         return (True, av_result)
@@ -109,7 +109,7 @@ def aggregate_av_results(rec_response: httpx.Response) -> dict:
     pulse_info = json_rec_response.get("pulse_info") or {}
     pulses = pulse_info.get("pulses") or []
     pulse_count = pulse_info.get("count")
-    if pulse_count is None:
+    if not pulse_count:
         pulse_count = len(pulses)
 
     #NOTE: The key "base_indicator" is used to hint if AV actually had the target in its database
@@ -148,8 +148,8 @@ def aggregate_av_results(rec_response: httpx.Response) -> dict:
 
 
 async def scan_url_av(target_url: str, httpxclient: httpx.AsyncClient) -> tuple[bool, str|dict]:
-    result_check = await make_get_request(query_type="LIGHT_URL", target_detail=target_url,client=httpxclient)
-    if result_check[0] is False:
+    result_check = await send_request(query_type="LIGHT_URL", target_detail=target_url,client=httpxclient)
+    if not result_check[0]:
         assert isinstance(result_check[1], str)
         return (False, result_check[1])
     else:

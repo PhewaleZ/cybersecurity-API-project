@@ -3,7 +3,10 @@ from services.external_api.alienvault import scan_file_hash_av
 from httpx import AsyncClient
 from utilities import scan_response_template
 import asyncio
-from typing import Literal
+from typing import Literal, BinaryIO
+from fastapi import UploadFile, HTTPException
+from concurrent.futures import ThreadPoolExecutor
+
 async def scan_file_hash_service(scan_engines: list[str], target: str, httpxclient: AsyncClient) -> list[dict]:
     tasks = []
 
@@ -31,3 +34,19 @@ async def execute_file_hash_scan(target: str, httpxclient: AsyncClient, engine: 
             result = scan_response_template(result=result, service="Alienvault", scan_type="File")
 
     return result
+
+#Due to UploadFile.file not being awaitable, this function will run the service in a threadpool
+async def file_scan_orchestrator():
+    with ThreadPoolExecutor() as pool:
+        ...
+
+async def execute_file_scan(file: BinaryIO):
+    ...
+
+async def scan_file_service(scan_engines: list[str], file: UploadFile, httpxclient: AsyncClient, file_password: str | None = None):
+    file_size= file.size
+    
+    #NOTE: ADJUST EXTERNAL API'S FOR THIS FUNCTIONALITY
+
+    
+    
