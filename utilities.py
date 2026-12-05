@@ -1,10 +1,10 @@
-from typing import Literal
+from typing import Any, Literal
 import httpx
-from sqlalchemy import create_engine
-from sqlalchemy.orm import sessionmaker
-from dotenv import load_dotenv
 from os import getenv
 import bcrypt
+from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine, AsyncSession
+from dotenv import load_dotenv
+from administrative.logging import LogDetail, create_log
 
 load_dotenv()
 POSTGRES_PASS = getenv("POSTGRES_PASS")
@@ -14,20 +14,31 @@ POSTGRES_HOSTNAME = getenv("POSTGRES_HOSTNAME")
 DATABASE_URL = f"postgresql+psycopg://{POSTGRES_USER}:{POSTGRES_PASS}@{POSTGRES_HOSTNAME}:5432/{DATABASE_NAME}"
 
 
-engine = create_engine(DATABASE_URL)
+engine = create_async_engine(DATABASE_URL, echo=False)
 
-SessionLocal = sessionmaker(
+AsyncSessionLocal = async_sessionmaker(
     bind=engine,
+    class_=AsyncSession,
     autoflush=False,
-    autocommit=False
+    expire_on_commit=False,
 )
 
-def get_db():
-    db = SessionLocal()
-    try:
+
+async def get_db():
+    async with AsyncSessionLocal() as db:
         yield db
-    finally:
-        db.close()
+
+async def _write_log_in_background(log_type: Literal["administrative", "scan_result"],log_detail: LogDetail,subject_name: str,subject_id: str,scan_result: dict[str, Any] | None = None,admin_data: str = "") -> None:
+    async with AsyncSessionLocal() as db:
+        await create_log(
+            log_type=log_type,
+            log_detail=log_detail,
+            subject_name=subject_name,
+            subject_id=subject_id,
+            db=db,
+            scan_result=scan_result,
+            admin_data=admin_data,
+        )
 
 def scan_response_template(result: tuple[bool, str|dict[str, str]], service: Literal["Ipinfo", "Alienvault", "Virustotal", "AbuselPDB"], scan_type:Literal["IPaddress", "Domain", "URL", "File"]):
     if result[0] is True:

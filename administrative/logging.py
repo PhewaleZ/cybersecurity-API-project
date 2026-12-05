@@ -90,28 +90,4 @@ async def create_log(
 
     log_obj = Log(user_id=subject_id, data=log)
     return await record_log(db=db, log_obj=log_obj)
-
-
-async def export_logs(
-    db: AsyncSession,
-    retrieve_all: bool,
-    target_userid: str = "",
-) -> list[dict[str, Any]]:
-    if retrieve_all:
-        all_logs = await retrieve_all_logs(db=db)
-    else:
-        all_logs = await retrieve_user_logs(db=db, target_userid=target_userid)
-
-    if all_logs is None:
-        raise RuntimeError("Unable to retrieve logs")
-
-    return [
-        {
-            "log_detail": row["data"],
-            "created_at": row["timestamp"].isoformat(),
-            "log_subjectid": str(row["user_id"]),
-            "log_id": str(row["log_id"]),
-        }
-        for row in all_logs
-    ]
     

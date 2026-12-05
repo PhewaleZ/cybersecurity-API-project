@@ -1,12 +1,10 @@
 from pyd_models import CreateUseRequest, UpdateUserRequest
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import select
-from sqlalchemy.exc import SQLAlchemyError
-from database.db_functions import add_user, delete_user, update_user_username, update_user_key, update_user_email, retrieve_user_by_id, retrieve_user_by_username
+from database.db_functions import add_user, delete_user, update_user_username, update_user_key, update_user_email, retrieve_user_by_id, retrieve_user_by_username, retrieve_admin_users, retrieve_all_users
 from utilities import hash_password
 from fastapi import HTTPException
 import asyncio
-from database.db_schema import User
+
 async def register_user(db: AsyncSession, user: CreateUseRequest) -> None:
     role: bool = True if user.role == "admin" else False
     key = hash_password(plaintxt_password=user.key)
@@ -82,3 +80,40 @@ async def remove_user(db: AsyncSession, target_username: str) -> None:
             status_code=500,
             detail="An internal database error has occurred while deleting the user",
         )
+
+async def list_administrators(db: AsyncSession):
+    administrators = []
+    results = await retrieve_admin_users(db=db)
+
+    if not results:
+        raise HTTPException(
+            status_code=500,
+            detail="An internal database error has occured"
+        )
+
+    for result in results:
+        administrators.append({"Name": result[0],
+                               "ID": result[1],
+                               "Email": result[2]}
+                               )
+
+    return results
+
+async def list_all_users(db:AsyncSession):
+    users = []
+    results = await retrieve_all_users(db=db)
+
+    if not results:
+        raise HTTPException(
+            status_code=500,
+            detail="An internal database error has occured"
+        )
+
+    for result in results:
+        users.append({"Name": result[0],
+                               "ID": result[1],
+                               "Email": result[2],
+                               "Is An Administrator": "Yes" if result[3] else "No" }
+                               )
+
+    return results

@@ -1,10 +1,8 @@
 import asyncio
 from os import getenv
-
 import bcrypt
 from sqlalchemy.exc import IntegrityError
-
-from database.database import AsyncSessionLocal, engine
+from utilities import engine,AsyncSessionLocal
 from database.db_schema import Base, User
 
 

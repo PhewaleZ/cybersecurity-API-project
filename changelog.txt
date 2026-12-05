@@ -1,20 +1,23 @@
-Version 1 to Version 2
+Version 1.0 to Version 2.0
 
 DONE:
 Removed the urlscanheavy pyd model and its associated endpoint
 Changed the database functions to be async
 Better modularisation as a new utilites file and files within the services directory dedicated to orchestrating their respectivng scan type
-moved authentication into a seperate file
+Moved authentication into a seperate file
 The main authentication function returns the user a dictionary containing a users id, username and role
 The main authentication function is now a dependancy and the apikey is retrived from the http header with fastapi's Header method
 Pydantic models no longer require the username field
 Refactored the logging file to be more clear
 Logging is now done in the background even after the response has been sent to the user
+Added versioning
+Added email column to database, for potential future use
+Removed database.py file
+
 PLANNED:
 Scraping the admin file and making administrative tasks done entirely through endpoints
 continuing to refactor each endpoint
-figure out whats diff about loadenv and getenv
+figure out whats the difference about loadenv and getenv
 Allow files to be uploaded, not just the hash
-Eliminate use of the .mappings method, switch entirely to a scalar variant method
-support rate limiting
+Implement rate limiting
 refactoring the logging file to be more clearer

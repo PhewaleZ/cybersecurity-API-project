@@ -2,11 +2,10 @@ import bcrypt
 from database.db_functions import retrieve_user_by_key
 from fastapi import HTTPException, Header
 from sqlalchemy.ext.asyncio import AsyncSession
-from pyd_models import IPRequest,FileHashRequest, DomainRequest, URLRequest
 
 async def authenticate_user(db: AsyncSession, APIKey: str = Header(...)) -> dict:
     recieved_key = bcrypt.hashpw(APIKey.encode(), bcrypt.gensalt())
-    user_in_db = await retrieve_user_by_key(db=db, key=str(recieved_key))
+    user_in_db = await retrieve_user_by_key(db=db, key=recieved_key.decode())
     
     if not user_in_db:
          raise HTTPException(
