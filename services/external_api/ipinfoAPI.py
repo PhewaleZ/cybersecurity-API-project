@@ -20,7 +20,7 @@ async def make_request(
     else:
         url = f"https://api.ipinfo.io/lite/me?token={API_KEY}"
 
-    for _ in range(4):
+    for i in range(4):
         try:
             response = await client.get(url=url, timeout=8)
             response.raise_for_status()
@@ -52,6 +52,7 @@ async def make_request(
                     continue
 
         except httpx.RequestError as e:
+            await asyncio.sleep(i^2)
             last_error = f"IPINFO ERROR: {str(e)}"
             continue
 

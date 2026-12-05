@@ -15,6 +15,7 @@ Added email column to database, for potential future use
 Removed database.py file
 Scraping the admin file and making administrative tasks done entirely through endpoints
 Logging file is now clearer and easier to understand
+After a "non-critical" request error occurs when sending a network request to an external api, the time waited is now variable, (Iteration_Number^2)
 
 PLANNED:
 continuing to refactor each endpoint
