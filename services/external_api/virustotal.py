@@ -66,7 +66,7 @@ async def send_request(url: str, headers: dict, client: httpx.AsyncClient, paylo
     return (False, last_error)
 
 #NOTE: THROUGH HTTP POLLING THE results will be retrieved 
-async def poll_analysis_request(url: str, client: httpx.AsyncClient, analysis_id: str,headers: dict) -> tuple[bool, str | httpx.Response]:
+async def poll_analysis_request(url: str, client: httpx.AsyncClient,headers: dict) -> tuple[bool, str | httpx.Response]:
     last_error = "Unknown"
     for i in range(4):
         try:
@@ -130,12 +130,12 @@ async def scan_ip_domain_vt(target: IPv4Address | IPv6Address| str, scan_type: L
 
     if request_check[0]:
         assert not isinstance(request_check[1], str)
-        virus_total_res = aggregate_vt_results_ip_domain(rec_response=request_check[1], target_name=target) 
+        virus_total_res = aggregate_vt_results_ip_file_domain(rec_response=request_check[1], target_name=target) 
         return (True, virus_total_res)
     else:
         return (False, request_check[1]) # pyright: ignore[reportReturnType]
 
-def aggregate_vt_results_ip_domain(rec_response: httpx.Response | dict, target_name: IPv4Address|IPv6Address|str) -> dict:
+def aggregate_vt_results_ip_file_domain(rec_response: httpx.Response | dict, target_name: IPv4Address|IPv6Address|str) -> dict:
     warning: list[str] = []
 
     json_rec_response = _response_json(rec_response)
@@ -223,7 +223,7 @@ async def scan_file_vt(file: UploadFile, httpxclient: httpx.AsyncClient) -> tupl
 
     response: dict = request_check[1].json()
 
-    analysis_id: str = response.get("data", {}).get("id", {})
+    analysis_id = response.get("data", {}).get("id", {})
 
     #This should almost never happen
     if not analysis_id:
@@ -232,11 +232,41 @@ async def scan_file_vt(file: UploadFile, httpxclient: httpx.AsyncClient) -> tupl
     assert isinstance(analysis_id, str)
     url = f"https://www.virustotal.com/api/v3/analyses/{analysis_id}"
 
-    for _ in range(4):
-        result = await poll_analysis_request(url=url, headers=headers, client=httpxclient, analysis_id=analysis_id)
+    headers = {
+                "accept": "application/json",
+                "x-apikey": API_KEY
+            }
+    
+    last_status = ''
 
-        #NOTE: CONTINUE FROM HERE, FIGURE OUT WHAT IS RETURNED WHEN THE ANALYSIS ISNT FINISHED
+    for _ in range(10):
+        request_check = await poll_analysis_request(url=url, headers=headers, client=httpxclient)
+        if not request_check[0]:
+            last_status = request_check[1]
+            await asyncio.sleep(8)
+            continue
+        else:
+            assert isinstance(request_check[1], httpx.Response)
+            response = _response_json(request_check[1])
 
+        status = (
+            response.get("data", {}).get("attributes", {}).get("status")
+        )
+
+        if status == 'queued' or status == 'running':
+            last_status = status
+            await asyncio.sleep(8)
+            continue
+        elif status == 'completed':
+            #The presence of a file name is guaranteed as the UploadFile object is already validated
+            virus_total_res = aggregate_vt_results_ip_file_domain(rec_response=response, target_name=file.filename or "")
+            return (True, virus_total_res)
+        else:
+            last_status = status or 'unknown'
+            await asyncio.sleep(8)
+            continue
+    
+    return (False, f'The api took too long do return a finished response, LAST KNOWN STATUS IS {last_status}')
 def aggregate_vt_results_filehash(rec_response: httpx.Response | dict, file_hash: str) -> dict:
     warning: list[str] = []
 

@@ -4,6 +4,7 @@ import bcrypt
 from sqlalchemy.exc import IntegrityError
 from utilities import engine,AsyncSessionLocal
 from database.db_schema import Base, User
+from pyd_models import UserRole
 
 
 async def initialize_database() -> None:
@@ -38,7 +39,7 @@ async def initialize_database() -> None:
             username=username,
             key=password_hash,
             email=email,
-            is_admin=True,
+            role=UserRole.ADMIN,
         )
 
         try:

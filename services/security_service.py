@@ -14,4 +14,4 @@ async def authenticate_user(db: AsyncSession, APIKey: str = Header(...)) -> dict
                     )
     else:
         assert user_in_db is not None
-        return {"username": user_in_db.username, "user_id": user_in_db.id, "is_admin": user_in_db.is_admin}
+        return {"username": user_in_db.username, "user_id": user_in_db.id, "role": user_in_db.role}

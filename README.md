@@ -143,7 +143,7 @@ This database table can be demonstrated with the following:
 | username | string | Alex_Donald | This stores the username |
 | User_id (Primary Key) | UUID7 | 01809424-3e59-7c05-9219-566f82fff672 | This stores the unique ID of a user |
 | user_key | string | $2b$12$R9h/cIPz0gi.URNNX3kh2OPST9/PgBkqquzi.Ss7KIUgO2t0jWMUW | This holds the hash of the users password using bcrypt's Blowfish Cipher |
-| is_admin | boolean | False | This is used to determine if that specific user has administrative authorization, mainly used by the user administration python file |
+| role | enum (`admin`, `user`) | `user` | This determines whether the user has administrative authorization |
 
 ![Users-table](./screenshots/users%20table.png)
 

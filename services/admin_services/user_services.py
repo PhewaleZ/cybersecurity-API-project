@@ -6,9 +6,8 @@ from fastapi import HTTPException
 import asyncio
 
 async def register_user(db: AsyncSession, user: CreateUseRequest) -> None:
-    role: bool = True if user.role == "admin" else False
     key = hash_password(plaintxt_password=user.key)
-    result = await add_user(db=db, username=user.username, hashed_key=key, email = user.email, role=role)
+    result = await add_user(db=db, username=user.username, hashed_key=key, email = user.email, role=user.role)
     if not result[0] and result[1] == "Duplicate Values" :
         raise HTTPException(
             status_code=422,
@@ -23,6 +22,38 @@ async def register_user(db: AsyncSession, user: CreateUseRequest) -> None:
 
     if result[0]:
         return
+
+#This function searches for a specific user
+async def query_user(db: AsyncSession, target_user: str):
+    user = await retrieve_user_by_id(db=db, user_id=target_user)
+
+    if user is False:
+        raise HTTPException(
+            status_code=500,
+            detail="An internal database error has occured"
+        )
+    
+    if user is None:
+        user = await retrieve_user_by_username(db=db, username=target_user)
+
+    if user is False:
+        raise HTTPException(
+                    status_code=500,
+                    detail="An internal database error has occured"
+                )
+
+    if user is None:
+        raise HTTPException(
+            status_code=404,
+            detail="The specified user doesn't exist"
+        )
+
+    return {
+        "ID": user.id,
+        "Username": user.username,
+        "Role": user.role,
+        "Email": user.email
+    }
 
 async def update_user_information(db: AsyncSession, credential: UpdateUserRequest, user_id: str) -> list[dict[str, str]]:
     tasks = []
@@ -113,7 +144,7 @@ async def list_all_users(db:AsyncSession):
         users.append({"Name": result[0],
                                "ID": result[1],
                                "Email": result[2],
-                               "Is An Administrator": "Yes" if result[3] else "No" }
+                               "Role": result[3].value }
                                )
 
-    return results
+    return users

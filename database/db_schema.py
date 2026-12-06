@@ -1,9 +1,10 @@
-from sqlalchemy import String, ForeignKey, DateTime, func
+from sqlalchemy import String, ForeignKey, DateTime, Enum as SQLAlchemyEnum, func
 from datetime import datetime
 from sqlalchemy.orm import Mapped, mapped_column, DeclarativeBase
 from sqlalchemy.dialects.postgresql import UUID, JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from uuid6 import uuid7
+from pyd_models import UserRole
 
 class Base(DeclarativeBase):
     pass
@@ -31,8 +32,13 @@ class User(Base):
         unique=False
     )
 
-    is_admin: Mapped[bool] = mapped_column(
-        default=False,
+    role: Mapped[UserRole] = mapped_column(
+        SQLAlchemyEnum(
+            UserRole,
+            name="user_role",
+            values_callable=lambda role_enum: [role.value for role in role_enum],
+        ),
+        default=UserRole.USER,
         nullable=False
     )
 

@@ -3,6 +3,7 @@ from .db_schema import User, Log
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import delete, update, select
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError
+from pyd_models import UserRole
 
 
 @asynccontextmanager
@@ -14,9 +15,8 @@ async def _rollback_on_error(db: AsyncSession):
         raise
 
 
-#NOTE: Role has default false value for added security
-async def add_user(db: AsyncSession, username: str, email: str, hashed_key: str, role: bool = False):
-    user_obj = User(username=username, email=email, key=hashed_key, is_admin=role)
+async def add_user(db: AsyncSession, username: str, email: str, hashed_key: str, role: UserRole = UserRole.USER):
+    user_obj = User(username=username, email=email, key=hashed_key, role=role)
     try:
         async with _rollback_on_error(db):
             db.add(user_obj)
@@ -73,11 +73,11 @@ async def update_user_username(db: AsyncSession, user_id: str, new_username: str
     else:
         return True
 
-#This returns the field in the users "is_admin" column
+# This returns the user's role.
 async def retrieve_user_authorization(db: AsyncSession, username: str):
     try:
         async with _rollback_on_error(db):
-            query = select(User.is_admin).where(User.username==username)
+            query = select(User.role).where(User.username==username)
             result = await db.execute(query)
             result = result.scalar_one_or_none()
     except SQLAlchemyError:
@@ -121,10 +121,10 @@ async def update_user_email(db: AsyncSession, user_id: str, new_email: str):
     else:
         return True
 
-async def update_user_privilege(db: AsyncSession, target_username: str, admn_privilege: bool):
+async def update_user_privilege(db: AsyncSession, target_username: str, role: UserRole):
     try:
         async with _rollback_on_error(db):
-            query = update(User).where(User.username == target_username).values(is_admin=admn_privilege)
+            query = update(User).where(User.username == target_username).values(role=role)
             await db.execute(query)
             await db.commit()
     except SQLAlchemyError:
@@ -135,7 +135,7 @@ async def update_user_privilege(db: AsyncSession, target_username: str, admn_pri
 async def retrieve_admin_users(db: AsyncSession):
     try:
         async with _rollback_on_error(db):
-            query = select(User.username, User.id, User.email).where(User.is_admin.is_(True))
+            query = select(User.username, User.id, User.email).where(User.role == UserRole.ADMIN)
             result = await db.execute(query)
             list_of_users = result.all()
     except SQLAlchemyError:
@@ -146,7 +146,7 @@ async def retrieve_admin_users(db: AsyncSession):
 async def retrieve_all_users(db: AsyncSession):
     try:
         async with _rollback_on_error(db):
-            query = select(User.username, User.id, User.email, User.is_admin)
+            query = select(User.username, User.id, User.email, User.role)
             result = await db.execute(query)
             list_of_users = result.all()
     except SQLAlchemyError:

@@ -1,11 +1,11 @@
-import requests
 from dotenv import load_dotenv
 from os import getenv
 from typing import Literal
 from  ipaddress import IPv4Address, IPv6Address
 import httpx
-#NOTE: The parameter "target_detail" holds the actual target of the scan
-async def send_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HOSTNAME", "HASH", "LIGHT_URL"], target_detail: str|IPv6Address|IPv4Address, client: httpx.AsyncClient ) -> tuple[bool, str|httpx.Response]:
+from fastapi import UploadFile
+
+async def send_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HASH", "URL", "FILE"], client: httpx.AsyncClient, is_post: bool = False, files: dict = {} ,target_detail: str|IPv6Address|IPv4Address = "") -> tuple[bool, str|httpx.Response]:
     url = ''
     last_error = ''
     load_dotenv()
@@ -23,16 +23,19 @@ async def send_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HOSTNAME",
             url=f"https://otx.alienvault.com//api/v1/indicators/IPv6/{target_detail}/general"
         case "DOMAIN":
             url=f"https://otx.alienvault.com/api/v1/indicators/domain/{target_detail}/general"
-        case "HOSTNAME":
-            url=f"https://otx.alienvault.com/api/v1/indicators/hostname/{target_detail}/general"
         case "HASH":
             url=f"https://otx.alienvault.com/api/v1/indicators/file/{target_detail}/general"
-        case "LIGHT_URL":
+        case "URL":
             url=f"https://otx.alienvault.com/api/v1/indicators/url/{target_detail}/general"
-    
+        case "FILE":
+            url=f"https://otx.alienvault.com/api/v1/indicators/submit_file"
     for _ in range(4):
         try:
-            response = await client.get(url=url, headers=header, timeout=10)
+            if is_post:
+                response = await client.post(url=url, headers=header, files=files, timeout=10)
+            else:
+                response = await client.get(url=url, headers=header, timeout=10)
+
             response.raise_for_status()
 
         except httpx.TimeoutException:
@@ -77,6 +80,25 @@ async def scan_file_hash_av(file_hash: str, httpxclient: httpx.AsyncClient) -> t
         assert isinstance(result[1], str)
         return (False, result[1])
 
+async def scan_file_av(file: UploadFile, httpxclient: httpx.AsyncClient) -> tuple[bool, str|dict]:
+
+    files= {"file": (file.filename, file.file, file.content_type)}
+
+    response = await send_request(files=files, query_type="FILE", client=httpxclient)
+
+    if not response[0]:
+        assert isinstance(response[1], str)
+        return (False, response[1])
+    
+    assert isinstance(response[1], httpx.Response)
+    result: dict = response[1].json()
+
+    if result.get("status", {}) == "ok":
+        link = {"result_link" : "https://otx.alienvault.com/submissions/list"}
+        return (True, link)
+    else:
+        return (False, "The url couldnt be submitted")
+    
 async def scan_ip_av(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.AsyncClient) -> tuple[bool, str| dict]:
 
     if isinstance(target_ip, IPv4Address):
@@ -148,7 +170,7 @@ def aggregate_av_results(rec_response: httpx.Response) -> dict:
 
 
 async def scan_url_av(target_url: str, httpxclient: httpx.AsyncClient) -> tuple[bool, str|dict]:
-    result_check = await send_request(query_type="LIGHT_URL", target_detail=target_url,client=httpxclient)
+    result_check = await send_request(query_type="URL", target_detail=target_url,client=httpxclient)
     if not result_check[0]:
         assert isinstance(result_check[1], str)
         return (False, result_check[1])
