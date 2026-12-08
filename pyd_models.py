@@ -246,4 +246,3 @@ class UpdateUserRequest(BaseModel):
                 )
 
         return corrected_credentials
-        

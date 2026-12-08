@@ -20,6 +20,8 @@ Implemented endpoint allowing users to directly upload a file
 Implemented token bucket based rate limiting
 Administrators can pull a users information the through the url
 The "is_admin" column of the users table has been replaced with role
+Added creation date to users table
+Added database indexing on the user id field
 
 PLANNED:
 continuing to refactor each endpoint

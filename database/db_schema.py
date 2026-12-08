@@ -23,7 +23,8 @@ class User(Base):
         PG_UUID(as_uuid=True),
         primary_key=True,
         default=uuid7,
-        unique=True
+        unique=True,
+        index=True
     )
 
     key: Mapped[str] = mapped_column(
@@ -45,6 +46,11 @@ class User(Base):
     email: Mapped[str] = mapped_column(
         nullable=False,
         unique=True
+    )
+
+    creation_date: Mapped[datetime] = mapped_column(
+        nullable=False,
+        server_default=func.now()
     )
 
 class Log(Base):

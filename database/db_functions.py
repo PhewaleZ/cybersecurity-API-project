@@ -2,9 +2,11 @@ from contextlib import asynccontextmanager
 from .db_schema import User, Log
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import delete, update, select
-from sqlalchemy.exc import SQLAlchemyError, IntegrityError
+from sqlalchemy.exc import SQLAlchemyError, IntegrityError,NoResultFound
 from pyd_models import UserRole
-
+from uuid6 import UUID
+from datetime import datetime
+from typing import Literal
 
 @asynccontextmanager
 async def _rollback_on_error(db: AsyncSession):
@@ -89,14 +91,15 @@ async def retrieve_user_authorization(db: AsyncSession, username: str):
 async def delete_user(db: AsyncSession, target_username: str):
     try:
         async with _rollback_on_error(db):
-            query = delete(User).where(User.username==target_username).returning(User.id)
-            result = await db.execute(query)
-            deleted_user_id = result.scalar_one_or_none()
+            query = delete(User).where(User.username==target_username)
+            await db.execute(query)
             await db.commit()
+    except NoResultFound:
+        return None
     except SQLAlchemyError:
         return False
     else:
-        return deleted_user_id
+        return True
 
 
 async def update_user_key(db: AsyncSession, user_id: str, new_key: str):
@@ -153,6 +156,43 @@ async def retrieve_all_users(db: AsyncSession):
         return False
     else:
         return list_of_users
+
+async def retrieve_users(db: AsyncSession,
+    name: str | None = None,
+    email: str | None = None,
+    user_id: UUID | None = None,
+    created_after: datetime | None = None,
+    created_before: datetime | None = None,
+    order: Literal["asc", "dsc"] | None = None,
+    limit: int | None = 30,
+    offset: int | None = None):
+
+    if name:
+        query = select(User.id, User.username, User.creation_date, User.email, User.role).where(User.username.ilike(f"%{name}%"))
+
+    if email:
+        query = select(User.id, User.username, User.creation_date, User.email, User.role).where(User.email.ilike(f"%{email}%"))
+
+    if user_id:
+        query = select(User.id, User.username, User.creation_date, User.email, User.role).where(User.id.ilike(f"%{user_id}%"))
+
+    if created_after:
+        query = select(User.id, User.username, User.creation_date, User.email, User.role).where(User.creation_date > created_after)
+
+    if created_before:
+        query = select(User.id, User.username, User.creation_date, User.email, User.role).where(User.creation_date < created_before)
+
+    try:
+        async with _rollback_on_error(db):
+            query = query.order_by(User.creation_date.asc()) if order == "asc" else query.order_by(User.creation_date.dsc()) # pyright: ignore[reportPossiblyUnboundVariable]
+            #At the beginning of the endpoint a default offset is provided if no value for the offset field is provided by the user.
+            query = query.limit(limit=limit).offset(offset=offset)
+            result = await db.execute(query)
+            result = result.mappings().all()
+    except SQLAlchemyError:
+        return False
+    else:
+        return result
 
 async def search_user_id(db: AsyncSession, target_username: str):
     try:
