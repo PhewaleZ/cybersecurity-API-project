@@ -35,70 +35,29 @@ async def send_request(url: str, headers: dict, client: httpx.AsyncClient, paylo
 
             response.raise_for_status()
         except httpx._exceptions.TimeoutException:
-            return (False, "Could not communicate with the VirusTotal API server, TIMEOUT occured.")
+            return (False, "Could not communicate with the VirusTotal API server: request timed out.")
 
         except httpx._exceptions.ConnectError:
-            return (False, "Could not connect to the VT API server.")
+            return (False, "Could not connect to the VirusTotal API server.")
 
         #NOTE:In this match case block, the first 3 cases are errors that if occur, there is no point in sending another http request
         except httpx._exceptions.HTTPStatusError as e:
             if e.response is None:
-                return (False, str(e))
+                return (False, f"The VirusTotal API request failed: {e}")
             match e.response.status_code:
                 case 403:
-                    return (False, "Access denied by Virus total server")
+                    return (False, "The VirusTotal API server denied the request (HTTP 403).")
                 case 429:
-                    return (False, "The rate limit for the VT API server has been reached")
+                    return (False, "The VirusTotal API rate limit has been exceeded (HTTP 429).")
                 case 400 | 401 | 404:
-                    return (False, f"The following error has occured with the VT API query: {str(e)} ")
+                    return (False, f"The VirusTotal API request failed: {e}")
                 case _:
-                    last_error = f"HTTP {e.response.status_code}: {e.response.reason_phrase}"
+                    last_error = f"The VirusTotal API request failed with HTTP {e.response.status_code}: {e.response.reason_phrase}."
                     continue
 
         except httpx.RequestError as e:
             await asyncio.sleep(i^2)
-            last_error = f"VirusTotal Error: {str(e)}"
-            continue
-
-        else:
-            return (True, response)
-        
-    return (False, last_error)
-
-#NOTE: THROUGH HTTP POLLING THE results will be retrieved 
-async def poll_analysis_request(url: str, client: httpx.AsyncClient,headers: dict) -> tuple[bool, str | httpx.Response]:
-    last_error = "Unknown"
-    for i in range(4):
-        try:
-            response = await client.get(
-                url=url, headers=headers, timeout=20
-            )
-
-            response.raise_for_status()
-        except httpx._exceptions.TimeoutException:
-            return (False, "Could not communicate with the VirusTotal API server, TIMEOUT occured.")
-
-        except httpx._exceptions.ConnectError:
-            return (False, "Could not connect to the VT API server.")
-
-        #NOTE:In this match case block, the first 3 cases are errors that if occur, there is no point in sending another http request
-        except httpx._exceptions.HTTPStatusError as e:
-            if e.response is None:
-                return (False, str(e))
-            match e.response.status_code:
-                case 403:
-                    return (False, "Access denied by Virus total server")
-                case 429:
-                    return (False, "The rate limit for the VT API server has been reached")
-                case 400 | 401 | 404:
-                    return (False, f"The following error has occured with the VT API query: {str(e)} ")
-                case _:
-                    last_error = f"HTTP {e.response.status_code}: {e.response.reason_phrase}"
-                    continue
-
-        except httpx.RequestError as e:
-            await asyncio.sleep(i^2)
-            last_error = f"VirusTotal Error: {str(e)}"
+            last_error = f"The VirusTotal API request failed: {e}"
             continue
 
         else:
@@ -112,14 +71,14 @@ async def scan_ip_domain_vt(target: IPv4Address | IPv6Address| str, scan_type: L
     API_KEY = os.getenv("VIRUSTOTALAPI_KEY")
 
     if not API_KEY:
-        return (False, 'Virus Total API key is None')
+        return (False, "The VirusTotal API key is not configured.")
 
     if scan_type == 'IP':
         url = f"https://www.virustotal.com/api/v3/ip_addresses/{target}"
     elif scan_type == 'DOMAIN':
         url = f"https://www.virustotal.com/api/v3/domains/{target}"
     else:
-        return (False, "scan_type must be 'IP' or 'DOMAIN'")
+        return (False, "The VirusTotal scan type must be 'IP' or 'DOMAIN'.")
 
     headers = {
         "accept": "application/json",
@@ -181,7 +140,7 @@ async def scan_file_hash_vt(file_hash: str, httpxclient: httpx.AsyncClient) -> t
     API_KEY = os.getenv("VIRUSTOTALAPI_KEY")
 
     if not API_KEY:
-        return (False, 'VirusTotal API key is None')
+        return (False, "The VirusTotal API key is not configured.")
     
     url = f"https://www.virustotal.com/api/v3/files/{file_hash}"
 
@@ -206,7 +165,7 @@ async def scan_file_vt(file: UploadFile, httpxclient: httpx.AsyncClient) -> tupl
     API_KEY = os.getenv("VIRUSTOTALAPI_KEY")
 
     if not API_KEY:
-        return (False, 'VirusTotal API key is None')
+        return (False, "The VirusTotal API key is not configured.")
     
     url = f"https://www.virustotal.com/api/v3/files"
 
@@ -227,7 +186,7 @@ async def scan_file_vt(file: UploadFile, httpxclient: httpx.AsyncClient) -> tupl
 
     #This should almost never happen
     if not analysis_id:
-        return (False, "No result ID was returned by the VirusTotal API")
+        return (False, "The VirusTotal API did not return an analysis ID.")
 
     assert isinstance(analysis_id, str)
     url = f"https://www.virustotal.com/api/v3/analyses/{analysis_id}"
@@ -240,7 +199,7 @@ async def scan_file_vt(file: UploadFile, httpxclient: httpx.AsyncClient) -> tupl
     last_status = ''
 
     for _ in range(10):
-        request_check = await poll_analysis_request(url=url, headers=headers, client=httpxclient)
+        request_check = await send_request(url=url, headers=headers, client=httpxclient)
         if not request_check[0]:
             last_status = request_check[1]
             await asyncio.sleep(8)
@@ -266,7 +225,7 @@ async def scan_file_vt(file: UploadFile, httpxclient: httpx.AsyncClient) -> tupl
             await asyncio.sleep(8)
             continue
     
-    return (False, f'The api took too long do return a finished response, LAST KNOWN STATUS IS {last_status}')
+    return (False, f"The VirusTotal API analysis did not complete within the polling limit; last known status: {last_status}.")
 def aggregate_vt_results_filehash(rec_response: httpx.Response | dict, file_hash: str) -> dict:
     warning: list[str] = []
 
@@ -338,13 +297,13 @@ def aggregate_vt_results_filehash(rec_response: httpx.Response | dict, file_hash
 
     return formatted_response
 
-async def scan_url_vt(target: str, httpxclient: httpx.AsyncClient):
+async def scan_url_vt(target: str, httpxclient: httpx.AsyncClient) ->tuple[bool, str|dict]:
     load_dotenv()
 
     API_KEY = os.getenv("VIRUSTOTALAPI_KEY")
 
     if API_KEY == None:
-        return (False, 'Virus Total API key is None')
+        return (False, "The VirusTotal API key is not configured.")
     
     url = "https://www.virustotal.com/api/v3/urls"
 
@@ -359,7 +318,8 @@ async def scan_url_vt(target: str, httpxclient: httpx.AsyncClient):
 
     #NOTE:if the first index is true, then a response.Request was returned, not a string
     if not request_check[0]:
-        return (False, f"The request could not be made to Virustotal's API server, LAST KNOWN STATUS IS:{request_check[1]}")
+        assert isinstance(request_check[1], str)
+        return (False, request_check[1])
     
     else:
         assert not isinstance(request_check[1], str)
@@ -400,7 +360,7 @@ async def scan_url_vt(target: str, httpxclient: httpx.AsyncClient):
             await asyncio.sleep(8)
             continue
     
-    return (False, f'The api took too long do return a finished response, LAST KNOWN STATUS IS {last_status}')
+    return (False, f"The VirusTotal API analysis did not complete within the polling limit; last known status: {last_status}.")
     
 #info1 stores the url which was scanned
 def aggregate_vt_results_urlscan(rec_response: httpx.Response | dict, target_url: str ) -> dict:

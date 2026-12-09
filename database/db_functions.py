@@ -17,7 +17,7 @@ async def _rollback_on_error(db: AsyncSession):
         raise
 
 
-async def add_user(db: AsyncSession, username: str, email: str, hashed_key: str, role: UserRole = UserRole.USER):
+async def create_user(db: AsyncSession, username: str, email: str, hashed_key: str, role: UserRole = UserRole.USER):
     user_obj = User(username=username, email=email, key=hashed_key, role=role)
     try:
         async with _rollback_on_error(db):
@@ -31,7 +31,7 @@ async def add_user(db: AsyncSession, username: str, email: str, hashed_key: str,
         return False, False
     else:
         return True, None
-#This will return the stored hash of that users password
+    
 async def retrieve_user_by_key(db: AsyncSession, key: str):
     try:
         async with _rollback_on_error(db):
@@ -64,6 +64,7 @@ async def retrieve_user_by_username(db: AsyncSession, username: str):
         return False
     else:
         return result
+    
 async def update_user_username(db: AsyncSession, user_id: str, new_username: str):
     try:
         async with _rollback_on_error(db):
@@ -95,7 +96,7 @@ async def delete_user(db: AsyncSession, target_username: str):
             await db.execute(query)
             await db.commit()
     except NoResultFound:
-        return None
+        return False
     except SQLAlchemyError:
         return False
     else:
@@ -140,7 +141,7 @@ async def retrieve_admin_users(db: AsyncSession):
         async with _rollback_on_error(db):
             query = select(User.username, User.id, User.email).where(User.role == UserRole.ADMIN)
             result = await db.execute(query)
-            list_of_users = result.all()
+            list_of_users = result.mappings().all()
     except SQLAlchemyError:
         return False
     else:
@@ -185,6 +186,7 @@ async def retrieve_users(db: AsyncSession,
     try:
         async with _rollback_on_error(db):
             query = query.order_by(User.creation_date.asc()) if order == "asc" else query.order_by(User.creation_date.dsc()) # pyright: ignore[reportPossiblyUnboundVariable]
+            
             #At the beginning of the endpoint a default offset is provided if no value for the offset field is provided by the user.
             query = query.limit(limit=limit).offset(offset=offset)
             result = await db.execute(query)

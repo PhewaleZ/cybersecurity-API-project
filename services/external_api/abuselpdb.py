@@ -12,7 +12,7 @@ async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.A
     API_KEY=getenv("ABUSELPDB_API_KEY")
 
     if not API_KEY:
-        return (False, "The abuselpdb API key is None")
+        return (False, "The AbuseIPDB API key is not configured.")
 
     url = 'https://api.abuseipdb.com/api/v2/check'
 
@@ -31,28 +31,28 @@ async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.A
             response.raise_for_status()
 
         except httpx.TimeoutException:
-            return (False, "Couldn't communicate with the Abuselpdb's API server, TIMEOUT occured.")
+            return (False, "Could not communicate with the AbuseIPDB API server: request timed out.")
         
         except httpx.ConnectError:
-            return (False, "Couldn't connect to the Abuselpdb's API server.")
+            return (False, "Could not connect to the AbuseIPDB API server.")
         
         except httpx.HTTPStatusError as e:
             if e.response is None:
-                return (False, str(e))
+                return (False, f"The AbuseIPDB API request failed: {e}")
             match e.response.status_code:
                 case 403:
-                    return (False, "Access denied by Abuselpdb's API server")
+                    return (False, "The AbuseIPDB API server denied the request (HTTP 403).")
                 case 429:
-                    return (False, "Abuselpdb has throttled the request")
+                    return (False, "The AbuseIPDB API rate limit has been exceeded (HTTP 429).")
                 case 400 | 401 | 404:
-                    return (False, f"The following error has occured with the Abuselpdb API query: {str(e)} ")
+                    return (False, f"The AbuseIPDB API request failed: {e}")
                 case _:
-                    last_error = f"ABUSELPDB ERROR: HTTP {e.response.status_code}: {e.response.reason_phrase}"
+                    last_error = f"The AbuseIPDB API request failed with HTTP {e.response.status_code}: {e.response.reason_phrase}."
                     await asyncio.sleep(5)
                     continue
         
         except httpx.RequestError as e:
-            last_error = f"ABUSELPDB ERROR: {str(e)}"
+            last_error = f"The AbuseIPDB API request failed: {e}"
             await asyncio.sleep(i^2)
             continue
     

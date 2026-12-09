@@ -4,7 +4,7 @@ from typing import Literal
 from  ipaddress import IPv4Address, IPv6Address
 import httpx
 from fastapi import UploadFile
-
+import asyncio
 async def send_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HASH", "URL", "FILE"], client: httpx.AsyncClient, is_post: bool = False, files: dict = {} ,target_detail: str|IPv6Address|IPv4Address = "") -> tuple[bool, str|httpx.Response]:
     url = ''
     last_error = ''
@@ -12,7 +12,7 @@ async def send_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HASH", "UR
     API_KEY= getenv("AV_API_KEY")
 
     if not API_KEY:
-        return (False, "The alienvault API key is None")
+        return (False, "The AlienVault API key is not configured.")
     
     header = {"X-OTX-API-KEY": API_KEY}
 
@@ -29,7 +29,7 @@ async def send_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HASH", "UR
             url=f"https://otx.alienvault.com/api/v1/indicators/url/{target_detail}/general"
         case "FILE":
             url=f"https://otx.alienvault.com/api/v1/indicators/submit_file"
-    for _ in range(4):
+    for i in range(4):
         try:
             if is_post:
                 response = await client.post(url=url, headers=header, files=files, timeout=10)
@@ -39,27 +39,28 @@ async def send_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HASH", "UR
             response.raise_for_status()
 
         except httpx.TimeoutException:
-            return (False, "Could not communicate with the Alienvault's API server, TIMEOUT occured.")
+            return (False, "Could not communicate with the AlienVault API server: request timed out.")
         
         except httpx.ConnectError:
-            return (False, "Could not connect to the Alienvault's API server.")
+            return (False, "Could not connect to the AlienVault API server.")
     
         except httpx.HTTPStatusError as e:
             if e.response is None:
-                return (False, str(e))
+                return (False, f"The AlienVault API request failed: {e}")
             match e.response.status_code:
                 case 403:
-                    return (False, "Access denied by Alienvault's API server")
+                    return (False, "The AlienVault API server denied the request (HTTP 403).")
                 case 429:
-                    return (False, "The rate limit for the Alienvault's API server has been reached")
+                    return (False, "The AlienVault API rate limit has been exceeded (HTTP 429).")
                 case 400 | 401 | 404:
-                    return (False, f"The following error has occured with the Alienvault's API query: {str(e)} ")
+                    return (False, f"The AlienVault API request failed: {e}")
                 case _:
-                    last_error = f"ALIENVAULT ERROR: HTTP {e.response.status_code}: {e.response.reason_phrase}"
+                    last_error = f"The AlienVault API request failed with HTTP {e.response.status_code}: {e.response.reason_phrase}."
                     continue
     
         except httpx.RequestError as e:
-            last_error = f"ALIENVAULT ERROR: {str(e)}" 
+            last_error = f"The AlienVault API request failed: {e}"
+            await asyncio.sleep(i^2)
             continue
 
         else:
@@ -97,7 +98,7 @@ async def scan_file_av(file: UploadFile, httpxclient: httpx.AsyncClient) -> tupl
         link = {"result_link" : "https://otx.alienvault.com/submissions/list"}
         return (True, link)
     else:
-        return (False, "The url couldnt be submitted")
+        return (False, "The AlienVault API could not submit the file.")
     
 async def scan_ip_av(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.AsyncClient) -> tuple[bool, str| dict]:
 
@@ -178,7 +179,7 @@ async def scan_url_av(target_url: str, httpxclient: httpx.AsyncClient) -> tuple[
         assert isinstance(result_check[1], httpx.Response)
         result_json = result_check[1].json()
     if result_json.get("detail", {}) == "endpoint not found":
-        return (False, "AV API couldnt find the endpoint")
+        return (False, "The AlienVault API could not find the requested URL endpoint.")
     else:
         AV_result = aggregate_av_results(rec_response=result_check[1])
         return (True, AV_result)

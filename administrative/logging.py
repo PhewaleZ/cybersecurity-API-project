@@ -79,11 +79,11 @@ async def create_log(
 ) -> bool:
     if log_type == "administrative":
         if log_detail == "standard_scan":
-            raise ValueError("Administrative logs require an administrative log_detail")
+            raise ValueError("Administrative logs require an administrative 'log_detail'")
         log = admin_log(data=admin_data, subject_name=subject_name, detail=log_detail)
     else:
         if log_detail != "standard_scan":
-            raise ValueError("Scan logs require log_detail='standard_scan'")
+            raise ValueError("Scan logs require a 'standard_scan'")
         if scan_result is None:
             raise ValueError("scan_result is required for scan logs")
         log = scan_log(subject_name=subject_name, scan_result=scan_result)

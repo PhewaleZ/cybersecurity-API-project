@@ -15,18 +15,19 @@ Added email column to database, for potential future use
 Removed database.py file
 Scraping the admin file and making administrative tasks done entirely through endpoints
 Logging file is now clearer and easier to understand
-After a "non-critical" request error occurs when sending a network request to an external api, the time waited is now variable, (Iteration_Number^2)
+After a "non-critical" request error occurs when sending a network request to an external api, the time waited is now exponential, (Iteration_Number^2)
 Implemented endpoint allowing users to directly upload a file
 Implemented token bucket based rate limiting
 Administrators can pull a users information the through the url
 The "is_admin" column of the users table has been replaced with role
 Added creation date to users table
 Added database indexing on the user id field
+Users information can now be queried through an endpoint
+Created endpoint allowing users to view their personal information
+Introduced exception helpers to increase consistency between HTTP exceptions
 
 PLANNED:
 continuing to refactor each endpoint
-Allow users to be queried through the URL
-Create endpoint allowing users to view their personal information
 
 VERSION 2 TO 3
 
@@ -34,5 +35,5 @@ DONE:
 
 PLANNED:
 Allowing batch files to be uploaded
-Utilizing HIBP free endpoint, to allow users to send a single or batch of passwords to be checked
+Utilizing HIBP free endpoint to allow users to submit a single or batch of passwords to be checkeds
 Allow emails to be sent to users when one of thier credentials are changes

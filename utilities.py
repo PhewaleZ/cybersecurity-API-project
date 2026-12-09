@@ -5,7 +5,8 @@ import bcrypt
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine, AsyncSession
 from dotenv import load_dotenv
 from administrative.logging import LogDetail, create_log
-from fastapi import UploadFile, HTTPException
+from fastapi import UploadFile
+from exc_helper.exc_helpers import empty_file_exc, large_file_exc, unnamed_file_exc
 
 load_dotenv()
 POSTGRES_PASS = getenv("POSTGRES_PASS")
@@ -73,22 +74,13 @@ def hash_password(plaintxt_password: str):
     return hashed_password.decode()
 
 def validate_file(file: UploadFile):
-    file_size= file.size
+    file_size = file.size or 0
     if not file_size:
-        raise HTTPException(
-            status_code=422,
-            detail="The file provided is empty"
-        )
+        empty_file_exc()
     
     if file_size > 32*1024*1024:
-        raise HTTPException(
-            status_code=422,
-            detail="The file size provided is over 32MB"
-        )
+        large_file_exc()
 
     if not file.filename:
-        raise HTTPException(
-            status_code=422,
-            detail="The file has no name"
-        )
+        unnamed_file_exc()
     

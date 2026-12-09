@@ -1,15 +1,16 @@
-from fastapi import FastAPI, Depends, APIRouter, BackgroundTasks, HTTPException, UploadFile, Query
+from fastapi import FastAPI, Depends, APIRouter, BackgroundTasks, UploadFile, Query
 from utilities import _write_log_in_background, get_db, get_httpx_session, validate_file
 from services.ip_scan_service import scan_ip_service
 from services.domain_scan_service import scan_domain_service
-from services.security_service import authenticate_user
+from services.admin_services.security_service import authenticate_user
 from services.file_scan_service import scan_file_hash_service, scan_file_service
 from services.url_scan_service import scan_url_service
-from services.admin_services.user_services import register_user, remove_user, update_user_information, list_administrators, list_all_users, find_user, query_users
+from services.admin_services.user_services import register_user, remove_user, update_user_information, list_administrators, find_user, query_users
 from services.admin_services.logging_services import list_all_logs, list_user_logs
 from sqlalchemy.ext.asyncio import AsyncSession
 from pyd_models import IPRequest,FileHashRequest,DomainRequest, URLRequest, CreateUseRequest, UpdateUserRequest, FileRequest, UserRole
 from rate_limiting import rate_limit
+from exc_helper.exc_helpers import authorization_exc
 import httpx
 from uuid6 import UUID
 from datetime import datetime
@@ -71,7 +72,6 @@ async def scan_file_hash(request: FileHashRequest, background_tasks: BackgroundT
     
     return {"Results": results}
 
-#NOTE: IMPLEMENT STRICTER RATE LIMITING FOR THIS ENDPOINT
 @router.post("/scans/filescans/files", tags=["scans", "file"], summary="Allows users to upload a file and have it sent to external API's ")
 async def scan_file(file: UploadFile, request:FileRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user), httpxclient: httpx.AsyncClient = Depends(get_httpx_session)):
     current_user_id = user_credentials.get("user_id")
@@ -148,10 +148,7 @@ async def create_user(request: CreateUseRequest, background_tasks: BackgroundTas
     current_user_role: UserRole | None = user_credentials.get("role")
 
     if current_user_role != UserRole.ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail="You are not authorized to do this"
-        )
+        authorization_exc()
 
     assert current_user_id is not None
     assert current_username is not None
@@ -177,10 +174,7 @@ async def update_credentials(request: UpdateUserRequest, background_tasks: Backg
     current_user_role: UserRole | None = user_credentials.get("role")
 
     if current_user_role != UserRole.ADMIN:
-            raise HTTPException(
-                status_code=403,
-                detail="You are not authorized to do this"
-            )
+        authorization_exc()
 
     assert current_user_id is not None
     assert current_username is not None
@@ -206,10 +200,7 @@ async def delete_user(target_username: str, background_tasks: BackgroundTasks, d
     current_user_role: UserRole | None = user_credentials.get("role")
 
     if current_user_role != UserRole.ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail="You are not authorized to do this",
-        )
+        authorization_exc()
 
     assert current_user_id is not None
     assert current_username is not None
@@ -229,17 +220,10 @@ async def delete_user(target_username: str, background_tasks: BackgroundTasks, d
 #user can be an ID or username
 @router.get("/admin/users/{target_user}", tags=["administrative", "user management"], summary="Allows an admin to retrieve a users information")
 async def view_user(target_user:str, user_credentials: dict = Depends(authenticate_user), db: AsyncSession = Depends(get_db)):
-    current_user_id = user_credentials.get("user_id")
-    current_username = user_credentials.get("username")
     current_user_role: UserRole | None = user_credentials.get("role")
     if current_user_role != UserRole.ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail="You are not authorized to do this",
-        )
+        authorization_exc()
     
-    assert current_user_id is not None
-    assert current_username is not None
 
     results = await find_user(db=db, target_user=target_user)
     return {"User": results}
@@ -257,17 +241,9 @@ async def search_users(
     user_credentials: dict = Depends(authenticate_user),
     db: AsyncSession = Depends(get_db)
 ):
-    current_user_id = user_credentials.get("user_id")
-    current_username = user_credentials.get("username")
     current_user_role: UserRole | None = user_credentials.get("role")
     if current_user_role != UserRole.ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail="You are not authorized to do this",
-        )
-    
-    assert current_user_id is not None
-    assert current_username is not None
+        authorization_exc()
 
     results = await query_users(db=db,name=name, email=email, user_id=user_id, created_after=created_after, created_before=created_before,order=order,limit=limit,offset=offset)
 
@@ -275,53 +251,31 @@ async def search_users(
 
 @router.get("/admin", tags = ["administrative"], summary="Retrieves all users with administrative privileges")
 async def view_all_administrators(user_credentials: dict = Depends(authenticate_user), db: AsyncSession = Depends(get_db)):
-    current_user_id = user_credentials.get("user_id")
-    current_username = user_credentials.get("username")
     current_user_role: UserRole | None = user_credentials.get("role")
     if current_user_role != UserRole.ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail="You are not authorized to do this",
-        )
-    
-    assert current_user_id is not None
-    assert current_username is not None
+        authorization_exc()
 
     results = await list_administrators(db=db)
 
     return {"Administrators": results}
 
-@router.get("/admin/users", tags = ["administrative"], summary="Retrieves all users")
-async def view_all_users(user_credentials: dict = Depends(authenticate_user), db: AsyncSession = Depends(get_db)):
+@router.get("/admin/users/profile", tags=["user management"], summary="Retrieves the credentials of the user")
+async def view_own_credentials(user_credentials: dict = Depends(authenticate_user), db: AsyncSession = Depends(get_db)):
     current_user_id = user_credentials.get("user_id")
-    current_username = user_credentials.get("username")
-    current_user_role: UserRole | None = user_credentials.get("role")
-    if current_user_role != UserRole.ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail="You are not authorized to do this",
-        )
-    
+
     assert current_user_id is not None
-    assert current_username is not None
 
-    results = await list_all_users(db=db)
+    #If the user can log in then they must exist so using the indexed column id is preferable
+    results = await find_user(db=db, target_user=current_user_id)
 
-    return {"Users": results}
+    return {"Profile": results}
+
 
 @router.get("/admin/logs", tags=["administrative", "logging"], summary="Retrieves all logs from the database")
 async def view_all_logs(user_credentials: dict = Depends(authenticate_user), db: AsyncSession = Depends(get_db)):
-    current_user_id = user_credentials.get("user_id")
-    current_username = user_credentials.get("username")
     current_user_role: UserRole | None = user_credentials.get("role")
     if current_user_role != UserRole.ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail="You are not authorized to do this",
-        )
-    
-    assert current_user_id is not None
-    assert current_username is not None
+        authorization_exc()
 
     logs = await list_all_logs(db=db)
 
@@ -329,14 +283,9 @@ async def view_all_logs(user_credentials: dict = Depends(authenticate_user), db:
 
 @router.get("/admin/logs/{target_username}",tags=["administrative", "logging"], summary="Retrieves logs from a the user specified in the URL from the database")
 async def view_user_logs(target_username:str, user_credentials: dict = Depends(authenticate_user), db: AsyncSession = Depends(get_db)):
-    current_user_id = user_credentials.get("user_id")
-    current_username = user_credentials.get("username")
     current_user_role: UserRole | None = user_credentials.get("role")
     if current_user_role != UserRole.ADMIN:
-        raise HTTPException(
-            status_code=403,
-            detail="You are not authorized to do this",
-        )
+        authorization_exc()
     
 
     logs = await list_user_logs(db=db, target_username=target_username)

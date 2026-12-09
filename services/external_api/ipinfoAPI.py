@@ -26,34 +26,34 @@ async def make_request(
             response.raise_for_status()
 
         except httpx.TimeoutException:
-            last_error = "Could not communicate with the IPINFO server, TIMEOUT occurred."
+            last_error = "Could not communicate with the IPinfo API server: request timed out."
             continue
 
         except httpx.ConnectError:
-            last_error = "Could not connect to the IPINFO API server."
+            last_error = "Could not connect to the IPinfo API server."
             continue
 
         except httpx.HTTPStatusError as e:
             match e.response.status_code:
                 case 403:
-                    return (False, "Access denied by IPINFO server")
+                    return (False, "The IPinfo API server denied the request (HTTP 403).")
 
                 case 429:
-                    return (False, "The IPINFO server has throttled this request")
+                    return (False, "The IPinfo API rate limit has been exceeded (HTTP 429).")
 
                 case 400 | 401 | 404:
-                    return (False, f"The following error has occurred with the IPINFO API query: {str(e)}")
+                    return (False, f"The IPinfo API request failed: {e}")
 
                 case _:
                     last_error = (
-                        f"IPINFO ERROR: HTTP {e.response.status_code}: "
-                        f"{e.response.reason_phrase}"
+                        f"The IPinfo API request failed with HTTP {e.response.status_code}: "
+                        f"{e.response.reason_phrase}."
                     )
                     continue
 
         except httpx.RequestError as e:
             await asyncio.sleep(i^2)
-            last_error = f"IPINFO ERROR: {str(e)}"
+            last_error = f"The IPinfo API request failed: {e}"
             continue
 
         else:
@@ -79,7 +79,7 @@ async def Ipinfoscan(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.Asy
     API_KEY = getenv("IPINFO_API_KEY")
     
     if not API_KEY:
-        return (False, 'IPINFO API key is None')
+        return (False, "The IPinfo API key is not configured.")
     
     response_check = await make_request(API_KEY=API_KEY, is_own_ip=False, target_ip=target_ip, client=httpxclient)
 

@@ -1,6 +1,7 @@
 from pydantic import BaseModel, field_validator, Field
 from ipaddress import IPv4Address, IPv6Address
 from fastapi import HTTPException
+from exc_helper.exc_helpers import invalid_email_exc, no_valid_credentials_exc, password_criteria_exc, no_valid_engine_exc, invalid_ip_address_exc,invalid_username_length_exc
 from email_validator import validate_email, EmailNotValidError
 from enum import Enum
 from password_strength import PasswordPolicy
@@ -12,17 +13,8 @@ class IPRequest(BaseModel):
     @field_validator("target_ip")
     @classmethod
     def check_target_ip(cls, target_ip: IPv4Address | IPv6Address):
-        if not target_ip:
-            raise HTTPException(
-                status_code=422,
-                detail="The 'target_ip' field is empty"
-            )
-
         if not target_ip.is_global:
-            raise HTTPException(
-                status_code=422,
-                detail="The IP address provided is not a valid global IP addres"
-            )
+            invalid_ip_address_exc()
         else:
             return target_ip
     
@@ -40,10 +32,7 @@ class IPRequest(BaseModel):
                 corrected_scan_engines.append(option.lower())
 
         if not corrected_scan_engines:
-            raise HTTPException(
-                    status_code=422,
-                    detail="No valid engine was specified in the request"
-                        )
+            no_valid_engine_exc()
         else:
             return corrected_scan_engines
 
@@ -64,10 +53,7 @@ class FileHashRequest(BaseModel):
                 corrected_scan_engines.append(option.lower())
 
         if not corrected_scan_engines:
-            raise HTTPException(
-                status_code=422,
-                detail="No valid engine was specified in the request"
-            )
+            no_valid_engine_exc()
         
         return corrected_scan_engines
 
@@ -88,25 +74,13 @@ class FileRequest(BaseModel):
                 corrected_scan_engines.append(option.lower())
 
         if not corrected_scan_engines:
-            raise HTTPException(
-                status_code=422,
-                detail="No valid engine was specified in the request"
-            )
+            no_valid_engine_exc()
         
         return corrected_scan_engines
     
 class URLRequest(BaseModel):
     target_url: str
     scan_engines: list[str]
-    @field_validator("target_url")
-    def check_target_url(cls, target_url:str):
-        if not target_url:
-            raise HTTPException(
-                status_code=422,
-                detail="The 'target_url' field is empty"
-            )
-        else:
-            return target_url
         
     @field_validator("scan_engines")
     @classmethod
@@ -121,26 +95,13 @@ class URLRequest(BaseModel):
                 corrected_scan_engines.append(option.lower())
 
         if not corrected_scan_engines:
-            raise HTTPException(
-                status_code=422,
-                detail="No valid engine was specified in the request"
-            )
+            no_valid_engine_exc()
 
         return corrected_scan_engines
         
 class DomainRequest(BaseModel):
     target_domain: str
     scan_engines: list[str]
-    @field_validator("target_domain")
-    @classmethod
-    def check_target_domain(cls, target_domain:str):
-        if not target_domain:
-            raise HTTPException(
-                status_code=422,
-                detail="The 'target_domain' field is empty"
-            )
-        else:
-            return target_domain
 
     @field_validator("scan_engines")
     @classmethod
@@ -155,10 +116,7 @@ class DomainRequest(BaseModel):
                 corrected_options.append(option.lower())
         
         if not corrected_options:
-            raise HTTPException(
-                        status_code=422,
-                        detail="No valid engine was specified in the request"
-                    )
+            no_valid_engine_exc()
         
         return corrected_options
 
@@ -181,11 +139,8 @@ class CreateUseRequest(BaseModel):
     @field_validator("username")
     @classmethod
     def check_username(cls, username: str):
-        if len(username.replace(" ", "")) >16:
-            raise HTTPException(
-                status_code=422,
-                detail="The provided username was too long, Maximum length is 16 characters, whitespaces are filtered out"
-            )
+        if len(username.replace(" ", "")) >16 or len(username.replace(" ", "")) < 7:
+           invalid_username_length_exc()
 
     @field_validator("key")
     @classmethod
@@ -195,14 +150,7 @@ class CreateUseRequest(BaseModel):
         if not test:
             return key
         else:
-            raise HTTPException(
-                status_code=422,
-                detail="The key provided did not meet the criteria\n" \
-                " Minimum characters: 8\n" \
-                "Minimum uppercase characters: 2\n" \
-                "Minimum quantity of numbers: 2\n" \
-                "Minimum quatity of special characters: 2"
-            )
+            password_criteria_exc()
     
     @field_validator("email")
     @classmethod
@@ -210,10 +158,7 @@ class CreateUseRequest(BaseModel):
         try:
             validate_email(email, check_deliverability=True)
         except EmailNotValidError:
-            raise HTTPException(
-                status_code=422,
-                detail="Invalid Email"
-            )
+            invalid_email_exc()
         else:
             return email
 
@@ -231,18 +176,12 @@ class UpdateUserRequest(BaseModel):
         }
 
         if not corrected_credentials:
-            raise HTTPException(
-                status_code=422,
-                detail="No valid credential to be updated was provided"
-            )
+            no_valid_credentials_exc()
 
         if "email" in corrected_credentials:
             try:
                 validate_email(corrected_credentials["email"], check_deliverability=True)
             except EmailNotValidError:
-                raise HTTPException(
-                    status_code=422,
-                    detail="Invalid Email"
-                )
+                invalid_email_exc()
 
         return corrected_credentials

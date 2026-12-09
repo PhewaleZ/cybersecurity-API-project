@@ -4,7 +4,7 @@ from httpx import AsyncClient
 from utilities import scan_response_template
 import asyncio
 from typing import Literal
-from fastapi import UploadFile, HTTPException
+from fastapi import UploadFile
 
 async def scan_file_hash_service(scan_engines: list[str], target: str, httpxclient: AsyncClient) -> list[dict]:
     tasks = []
