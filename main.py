@@ -26,6 +26,7 @@ router = APIRouter(
     prefix="/api/v2",
     dependencies=[Depends(rate_limit)],
 )
+api.include_router(router)
 
 @router.post("/scans/ipscans", tags=["scans", "IP"], summary="Allows users to conduct an IOC lookup on an IP address")
 async def scan_ip(request: IPRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
@@ -292,5 +293,3 @@ async def view_user_logs(target_username:str, user_credentials: dict = Depends(a
 
     return {"Logs": logs}
 
-
-api.include_router(router)

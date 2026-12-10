@@ -1,18 +1,13 @@
 import json
-from os import getenv
-from dotenv import load_dotenv
 from ipaddress import IPv4Address, IPv6Address
 import httpx
 import asyncio
+from utilities import get_config_settings
 
 #The report_age parameter is used to determine how old the reports retrieved by abuselpdb API can, at max, be
 async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.AsyncClient ) -> tuple[bool, str|dict]:
     last_error = ""
-    load_dotenv()
-    API_KEY=getenv("ABUSELPDB_API_KEY")
-
-    if not API_KEY:
-        return (False, "The AbuseIPDB API key is not configured.")
+    API_KEY = get_config_settings().ABUSELPDB_API_KEY
 
     url = 'https://api.abuseipdb.com/api/v2/check'
 

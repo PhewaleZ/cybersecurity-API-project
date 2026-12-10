@@ -1,18 +1,14 @@
-from dotenv import load_dotenv
-from os import getenv
 from typing import Literal
 from  ipaddress import IPv4Address, IPv6Address
 import httpx
 from fastapi import UploadFile
 import asyncio
+from utilities import get_config_settings
+
 async def send_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HASH", "URL", "FILE"], client: httpx.AsyncClient, is_post: bool = False, files: dict = {} ,target_detail: str|IPv6Address|IPv4Address = "") -> tuple[bool, str|httpx.Response]:
     url = ''
     last_error = ''
-    load_dotenv()
-    API_KEY= getenv("AV_API_KEY")
-
-    if not API_KEY:
-        return (False, "The AlienVault API key is not configured.")
+    API_KEY = get_config_settings().AV_API_KEY
     
     header = {"X-OTX-API-KEY": API_KEY}
 

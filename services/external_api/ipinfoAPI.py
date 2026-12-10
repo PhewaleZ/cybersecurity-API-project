@@ -1,10 +1,9 @@
-from dotenv import load_dotenv
-from os import getenv
 import requests
 import json
 from ipaddress import IPv4Address, IPv6Address
 import httpx
 import asyncio
+from utilities import get_config_settings
 
 async def make_request(
     client: httpx.AsyncClient,
@@ -75,11 +74,7 @@ def aggregate_results(rec_response: httpx._models.Response) -> dict:
     return ipinfo_results
 
 async def Ipinfoscan(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.AsyncClient) -> tuple[bool, str| dict ]:
-    load_dotenv(override=True)
-    API_KEY = getenv("IPINFO_API_KEY")
-    
-    if not API_KEY:
-        return (False, "The IPinfo API key is not configured.")
+    API_KEY = get_config_settings().IPINFO_API_KEY
     
     response_check = await make_request(API_KEY=API_KEY, is_own_ip=False, target_ip=target_ip, client=httpxclient)
 

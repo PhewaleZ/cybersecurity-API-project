@@ -25,6 +25,7 @@ Added database indexing on the user id field
 Users information can now be queried through an endpoint
 Created endpoint allowing users to view their personal information
 Introduced exception helpers to increase consistency between HTTP exceptions
+Implemented more secure env file handing using pydantic's BaseSettings class
 
 PLANNED:
 continuing to refactor each endpoint

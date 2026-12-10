@@ -1,10 +1,9 @@
-import os
-from dotenv import load_dotenv
 from ipaddress import IPv4Address, IPv6Address
 from typing import Literal
 import asyncio
 import httpx
 from fastapi import UploadFile
+from utilities import get_config_settings
 
 def _ratio(numerator: int, denominator: int) -> float:
     if denominator <= 0:
@@ -17,8 +16,6 @@ def _response_json(response: httpx.Response | dict) -> dict:
         return response
     return response.json()
 
-
-#This function is what makes the HTTP request and validates it and returns if it is the expected response or an error
 async def send_request(url: str, headers: dict, client: httpx.AsyncClient, payload: dict | None = None, is_post_request: bool = False, files: dict | None = None) -> tuple[bool, str | httpx.Response]:
     last_error = "Unknown"
     for i in range(4):
@@ -67,11 +64,7 @@ async def send_request(url: str, headers: dict, client: httpx.AsyncClient, paylo
 
 
 async def scan_ip_domain_vt(target: IPv4Address | IPv6Address| str, scan_type: Literal["DOMAIN", "IP"], httpxclient: httpx.AsyncClient) -> tuple[bool, str | dict]:
-    load_dotenv(override=True)
-    API_KEY = os.getenv("VIRUSTOTALAPI_KEY")
-
-    if not API_KEY:
-        return (False, "The VirusTotal API key is not configured.")
+    API_KEY = get_config_settings().VIRUSTOTALAPI_KEY
 
     if scan_type == 'IP':
         url = f"https://www.virustotal.com/api/v3/ip_addresses/{target}"
@@ -135,13 +128,8 @@ def aggregate_vt_results_ip_file_domain(rec_response: httpx.Response | dict, tar
 
 
 async def scan_file_hash_vt(file_hash: str, httpxclient: httpx.AsyncClient) -> tuple[bool, str|dict]:
-    load_dotenv()
+    API_KEY = get_config_settings().VIRUSTOTALAPI_KEY
 
-    API_KEY = os.getenv("VIRUSTOTALAPI_KEY")
-
-    if not API_KEY:
-        return (False, "The VirusTotal API key is not configured.")
-    
     url = f"https://www.virustotal.com/api/v3/files/{file_hash}"
 
     headers = {
@@ -160,13 +148,8 @@ async def scan_file_hash_vt(file_hash: str, httpxclient: httpx.AsyncClient) -> t
         return (False, request_check[1])  # pyright: ignore[reportReturnType]
 
 async def scan_file_vt(file: UploadFile, httpxclient: httpx.AsyncClient) -> tuple[bool, str | dict]:
-    load_dotenv()
+    API_KEY = get_config_settings().VIRUSTOTALAPI_KEY
 
-    API_KEY = os.getenv("VIRUSTOTALAPI_KEY")
-
-    if not API_KEY:
-        return (False, "The VirusTotal API key is not configured.")
-    
     url = f"https://www.virustotal.com/api/v3/files"
 
     files = { "file": (file.filename, file.file, file.content_type) }
@@ -298,12 +281,7 @@ def aggregate_vt_results_filehash(rec_response: httpx.Response | dict, file_hash
     return formatted_response
 
 async def scan_url_vt(target: str, httpxclient: httpx.AsyncClient) ->tuple[bool, str|dict]:
-    load_dotenv()
-
-    API_KEY = os.getenv("VIRUSTOTALAPI_KEY")
-
-    if API_KEY == None:
-        return (False, "The VirusTotal API key is not configured.")
+    API_KEY = get_config_settings().VIRUSTOTALAPI_KEY
     
     url = "https://www.virustotal.com/api/v3/urls"
 

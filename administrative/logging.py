@@ -3,7 +3,7 @@ from typing import Any, Literal, TypedDict
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from database.db_schema import Log
-from database.db_functions import record_log, retrieve_all_logs, retrieve_user_logs
+from database.db_functions import record_log
 
 
 AdminLogDetail = Literal[
