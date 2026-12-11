@@ -3,7 +3,7 @@ import httpx
 import bcrypt
 from sqlalchemy.ext.asyncio import async_sessionmaker, create_async_engine, AsyncSession
 from administrative.logging import LogDetail, create_log
-from fastapi import UploadFile
+from fastapi import UploadFile, BackgroundTasks
 from exc_helper.exc_helpers import empty_file_exc, large_file_exc, unnamed_file_exc
 from functools import lru_cache
 from config import settings
@@ -87,3 +87,7 @@ def validate_file(file: UploadFile):
     if not file.filename:
         unnamed_file_exc()
     
+
+def get_background_task_manager():
+    task = BackgroundTasks()
+    return task

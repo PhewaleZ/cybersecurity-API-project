@@ -46,7 +46,7 @@ async def initialize_database() -> None:
             db.add(user)
             await db.commit()
         except IntegrityError:
-            # The bootstrap account may already exist when initialization is rerun.
+            print("The credentials provided in the database already exist")
             await db.rollback()
 
     print("Tables have been created")

@@ -1,11 +1,11 @@
 from sqlalchemy import String, ForeignKey, DateTime, Enum as SQLAlchemyEnum, func
 from datetime import datetime
 from sqlalchemy.orm import Mapped, mapped_column, DeclarativeBase
-from sqlalchemy.dialects.postgresql import UUID, JSONB
+from sqlalchemy.dialects.postgresql import JSONB
 from sqlalchemy.dialects.postgresql import UUID as PG_UUID
 from uuid6 import uuid7
 from pyd_models import UserRole
-
+from uuid import UUID
 class Base(DeclarativeBase):
     pass
 
@@ -58,7 +58,8 @@ class Log(Base):
 
     user_id: Mapped[UUID] = mapped_column(
         ForeignKey("users.id"),
-        nullable=False)
+        nullable=False,
+        index=True)
 
     timestamp: Mapped[datetime] = mapped_column(
         DateTime(timezone=True),

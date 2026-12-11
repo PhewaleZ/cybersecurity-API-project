@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Depends, APIRouter, BackgroundTasks, UploadFile, Query
-from utilities import _write_log_in_background, get_db, get_httpx_session, validate_file
+from utilities import _write_log_in_background, get_db, get_httpx_session, validate_file, get_background_task_manager
 from services.ip_scan_service import scan_ip_service
 from services.domain_scan_service import scan_domain_service
 from services.admin_services.security_service import authenticate_user
@@ -8,11 +8,11 @@ from services.url_scan_service import scan_url_service
 from services.admin_services.user_services import register_user, remove_user, update_user_information, list_administrators, find_user, query_users
 from services.admin_services.logging_services import list_all_logs, list_user_logs
 from sqlalchemy.ext.asyncio import AsyncSession
-from pyd_models import IPRequest,FileHashRequest,DomainRequest, URLRequest, CreateUseRequest, UpdateUserRequest, FileRequest, UserRole
+from pyd_models import IPRequest,FileHashRequest,DomainRequest, URLRequest, CreateUserRequest, UpdateUserRequest, FileRequest, UserRole
 from rate_limiting import rate_limit
 from exc_helper.exc_helpers import authorization_exc
 import httpx
-from uuid6 import UUID
+from uuid import UUID
 from datetime import datetime
 from typing import Literal
 
@@ -29,7 +29,7 @@ router = APIRouter(
 api.include_router(router)
 
 @router.post("/scans/ipscans", tags=["scans", "IP"], summary="Allows users to conduct an IOC lookup on an IP address")
-async def scan_ip(request: IPRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+async def scan_ip(request: IPRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager) , httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
 
@@ -51,8 +51,8 @@ async def scan_ip(request: IPRequest, background_tasks: BackgroundTasks, httpxcl
     return {"Results": results}
 
 
-@router.post("/scans/filescans/hash", tags=["scans", "file"], summary="Allows users to conduct an IOC lookup on a file hash")
-async def scan_file_hash(request: FileHashRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+@router.post("/scans/filescans/hashes", tags=["scans", "file"], summary="Allows users to conduct an IOC lookup on a file hash")
+async def scan_file_hash(request: FileHashRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
 
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
@@ -74,7 +74,7 @@ async def scan_file_hash(request: FileHashRequest, background_tasks: BackgroundT
     return {"Results": results}
 
 @router.post("/scans/filescans/files", tags=["scans", "file"], summary="Allows users to upload a file and have it sent to external API's ")
-async def scan_file(file: UploadFile, request:FileRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user), httpxclient: httpx.AsyncClient = Depends(get_httpx_session)):
+async def scan_file(file: UploadFile, request:FileRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user), httpxclient: httpx.AsyncClient = Depends(get_httpx_session)):
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
 
@@ -99,7 +99,7 @@ async def scan_file(file: UploadFile, request:FileRequest, background_tasks: Bac
     
 
 @router.post("/scans/urlscans", tags=["scans", "url"], summary="Allows users to conduct an IOC lookup on a URL")
-async def scan_url(request: URLRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+async def scan_url(request: URLRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
     current_username = user_credentials.get("username")
     current_user_id = user_credentials.get("user_id")
 
@@ -120,7 +120,7 @@ async def scan_url(request: URLRequest, background_tasks: BackgroundTasks, httpx
     return {"Results": results}
 
 @router.post("/scans/domainscans", tags=["scans", "domain"], summary="Allows users to conduct an IOC lookup on a domain")
-async def scan_domain(request: DomainRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+async def scan_domain(request: DomainRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
 
@@ -142,7 +142,7 @@ async def scan_domain(request: DomainRequest, background_tasks: BackgroundTasks,
 
 
 @router.post("/admin/users", tags=["administrative", "user management"], summary="Allows an admin user to create a new user")
-async def create_user(request: CreateUseRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
+async def create_user(request: CreateUserRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
 
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
@@ -169,7 +169,7 @@ async def create_user(request: CreateUseRequest, background_tasks: BackgroundTas
     return {"Confirmation": "The user was successfully registered"}
 
 @router.patch("/admin/users", tags=["administrative", "user management"], summary="Allows an admin user to update their own credentials or another user's credentials")
-async def update_credentials(request: UpdateUserRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
+async def update_credentials(request: UpdateUserRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
     current_user_role: UserRole | None = user_credentials.get("role")
@@ -194,7 +194,7 @@ async def update_credentials(request: UpdateUserRequest, background_tasks: Backg
     return {"Results": results}
 
 @router.delete("/admin/users/{target_username}", tags=["administrative", "user management"], summary="Allows an admin user to delete a user")
-async def delete_user(target_username: str, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
+async def delete_user(target_username: str, background_tasks: BackgroundTasks = Depends(get_background_task_manager), db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
     
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
@@ -293,3 +293,4 @@ async def view_user_logs(target_username:str, user_credentials: dict = Depends(a
 
     return {"Logs": logs}
 
+api.include_router(router)

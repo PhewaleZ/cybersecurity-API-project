@@ -29,7 +29,7 @@ Implemented more secure env file handing using pydantic's BaseSettings class
 
 PLANNED:
 continuing to refactor each endpoint
-
+Use high entropy server-side generated keys, instead of human chosen keys
 VERSION 2 TO 3
 
 DONE:

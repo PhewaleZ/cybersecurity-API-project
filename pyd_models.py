@@ -131,7 +131,7 @@ password_policy= PasswordPolicy.from_names(
     special=2,
 )
 
-class CreateUseRequest(BaseModel):
+class CreateUserRequest(BaseModel):
     username: str
     key: str
     email: str

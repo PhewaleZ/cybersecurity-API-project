@@ -1,14 +1,14 @@
-from pyd_models import CreateUseRequest, UpdateUserRequest
+from pyd_models import CreateUserRequest, UpdateUserRequest
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.db_functions import create_user, delete_user, update_user_username, update_user_key, update_user_email, retrieve_user_by_id, retrieve_user_by_username, retrieve_admin_users, retrieve_all_users, retrieve_users
 from utilities import hash_password
 from exc_helper.exc_helpers import duplicate_found_exc, internal_database_exc, missing_resource_exc
 import asyncio
-from uuid6 import UUID
+from uuid import UUID
 from datetime import datetime
 from typing import Literal
 
-async def register_user(db: AsyncSession, user: CreateUseRequest):
+async def register_user(db: AsyncSession, user: CreateUserRequest):
     key = hash_password(plaintxt_password=user.key)
     result = await create_user(db=db, username=user.username, hashed_key=key, email = user.email, role=user.role)
     if not result[0] and result[1] == "Duplicate Values" :
@@ -64,6 +64,7 @@ async def query_users(db: AsyncSession,
                       "Creation Date": user.get("creation_date")})
 
     return users
+
 async def update_user_information(db: AsyncSession, credential: UpdateUserRequest, user_id: str) -> list[dict[str, str]]:
     tasks = []
 

@@ -4,7 +4,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlalchemy import delete, update, select
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError,NoResultFound
 from pyd_models import UserRole
-from uuid6 import UUID
+from uuid import UUID
 from datetime import datetime
 from typing import Literal
 
