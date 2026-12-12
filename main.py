@@ -154,7 +154,7 @@ async def create_user(request: CreateUserRequest, background_tasks: BackgroundTa
     assert current_user_id is not None
     assert current_username is not None
 
-    await register_user(db=db, user=request)
+    user_key = await register_user(db=db, user=request)
 
     #For the creation of a user, the username, not an id is used
     background_tasks.add_task(
@@ -166,7 +166,10 @@ async def create_user(request: CreateUserRequest, background_tasks: BackgroundTa
         admin_data=request.username
     )
 
-    return {"Confirmation": "The user was successfully registered"}
+    return {
+        "Result":{"Confirmation": "The user was successfully registered",
+                      "Key (Discard after seeing)": user_key}
+                      }
 
 @router.patch("/admin/users", tags=["administrative", "user management"], summary="Allows an admin user to update their own credentials or another user's credentials")
 async def update_credentials(request: UpdateUserRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
@@ -180,7 +183,7 @@ async def update_credentials(request: UpdateUserRequest, background_tasks: Backg
     assert current_user_id is not None
     assert current_username is not None
 
-    results = await update_user_information(db=db, credential=request, user_id=request.target_user_id)
+    results = await update_user_information(db=db, credentials=request, user_id=request.target_user_id)
 
     background_tasks.add_task(
         _write_log_in_background,

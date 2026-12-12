@@ -1,21 +1,26 @@
 from pyd_models import CreateUserRequest, UpdateUserRequest
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.db_functions import create_user, delete_user, update_user_username, update_user_key, update_user_email, retrieve_user_by_id, retrieve_user_by_username, retrieve_admin_users, retrieve_all_users, retrieve_users
-from utilities import hash_password
+from utilities import generate_api_key
 from exc_helper.exc_helpers import duplicate_found_exc, internal_database_exc, missing_resource_exc
 import asyncio
 from uuid import UUID
 from datetime import datetime
 from typing import Literal
+import hashlib
 
 async def register_user(db: AsyncSession, user: CreateUserRequest):
-    key = hash_password(plaintxt_password=user.key)
-    result = await create_user(db=db, username=user.username, hashed_key=key, email = user.email, role=user.role)
+    key = generate_api_key()
+    hashed_key = hashlib.sha256(key.encode()).hexdigest()
+    result = await create_user(db=db, username=user.username, hashed_key=hashed_key, email = user.email, role=user.role)
     if not result[0] and result[1] == "Duplicate Values" :
         duplicate_found_exc()
     
     if not result[0] and result[1] != "Duplicate Values":
         internal_database_exc()
+
+    return key
+
 
 #This function searches for a specific user using an already known username. First the specific user is searched assuming that the parameter is their username, then if no result is found, the user is searched assuming the parameter is an ID
 async def find_user(db: AsyncSession, target_user: str):
@@ -65,17 +70,17 @@ async def query_users(db: AsyncSession,
 
     return users
 
-async def update_user_information(db: AsyncSession, credential: UpdateUserRequest, user_id: str) -> list[dict[str, str]]:
+async def update_user_information(db: AsyncSession, credentials: UpdateUserRequest, user_id: str) -> list[dict[str, str]]:
     tasks = []
 
-    user = await retrieve_user_by_id(db=db, user_id=credential.target_user_id)
+    user = await retrieve_user_by_id(db=db, user_id=credentials.target_user_id)
 
     if user is False:
         internal_database_exc()
     if user is None:
         missing_resource_exc()
 
-    for cred_key, cred_value in credential.credentials.items():
+    for cred_key, cred_value in credentials.credentials.items():
         tasks.append(update_credential_field(db=db, credential=cred_key, new_value=cred_value, user_id=user_id))
 
     results = asyncio.gather(*tasks)
@@ -91,9 +96,11 @@ async def update_credential_field(db: AsyncSession, credential: str, new_value: 
             else:
                 return {"Username result": "Username change failed"}
         case "key":
-            results = await update_user_key(db=db, user_id=user_id, new_key=new_value)
+            new_key = generate_api_key()
+            key = hashlib.sha256(new_key.encode()).hexdigest()
+            results = await update_user_key(db=db, user_id=user_id, new_key=key)
             if results:
-                return {"Key result": "Successfully changed"}
+                return {"Key result": f"Your new key is (Discard after seeing) : {new_key}"}
             else:
                 return {"Key result": "Key change failed "}
         case "email":

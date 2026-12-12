@@ -1,6 +1,5 @@
 import asyncio
 from os import getenv
-import bcrypt
 from sqlalchemy.exc import IntegrityError
 from utilities import engine,AsyncSessionLocal
 from database.db_schema import Base, User
@@ -9,14 +8,14 @@ from pyd_models import UserRole
 
 async def initialize_database() -> None:
     username = getenv("INITIAL_USERNAME", "")
-    password = getenv("INITIAL_KEY", "")
+    key = getenv("INITIAL_KEY", "")
     email = getenv("INITIAL_EMAIL", "")
 
     missing_values = [
         name
         for name, value in (
             ("INITIAL_USERNAME", username),
-            ("INITIAL_KEY", password),
+            ("INITIAL_KEY", key),
             ("INITIAL_EMAIL", email),
         )
         if not value
@@ -27,17 +26,15 @@ async def initialize_database() -> None:
     if len(username) >= 15:
         raise ValueError("INITIAL_USERNAME must be shorter than 15 characters")
 
-    password_hash = bcrypt.hashpw(
-        password.encode("utf-8"), bcrypt.gensalt()
-    ).decode("utf-8")
 
+        
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
 
     async with AsyncSessionLocal() as db:
         user = User(
             username=username,
-            key=password_hash,
+            key=key,
             email=email,
             role=UserRole.ADMIN,
         )
@@ -49,7 +46,8 @@ async def initialize_database() -> None:
             print("The credentials provided in the database already exist")
             await db.rollback()
 
-    print("Tables have been created")
+    print("Tables have been created\n" \
+    "WARNING: Ensure that after the creation of this first account, A new account is created and this is deleted ")
 
 if __name__ == "__main__":
     try:

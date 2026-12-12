@@ -1,10 +1,8 @@
 from pydantic import BaseModel, field_validator, Field
 from ipaddress import IPv4Address, IPv6Address
-from fastapi import HTTPException
-from exc_helper.exc_helpers import invalid_email_exc, no_valid_credentials_exc, password_criteria_exc, no_valid_engine_exc, invalid_ip_address_exc,invalid_username_length_exc
+from exc_helper.exc_helpers import invalid_email_exc, no_valid_credentials_exc, no_valid_engine_exc, invalid_ip_address_exc,invalid_username_length_exc
 from email_validator import validate_email, EmailNotValidError
 from enum import Enum
-from password_strength import PasswordPolicy
 
 class IPRequest(BaseModel):
     target_ip: IPv4Address | IPv6Address
@@ -124,16 +122,8 @@ class UserRole(Enum):
     ADMIN = "admin"
     USER = "user"
 
-password_policy= PasswordPolicy.from_names(
-    length=8,
-    uppercase=2,
-    numbers=2,
-    special=2,
-)
-
 class CreateUserRequest(BaseModel):
     username: str
-    key: str
     email: str
     role: UserRole
     @field_validator("username")
@@ -141,16 +131,6 @@ class CreateUserRequest(BaseModel):
     def check_username(cls, username: str):
         if len(username.replace(" ", "")) >16 or len(username.replace(" ", "")) < 7:
            invalid_username_length_exc()
-
-    @field_validator("key")
-    @classmethod
-    def check_key(cls, key:str):
-        test= password_policy.test(key)
-
-        if not test:
-            return key
-        else:
-            password_criteria_exc()
     
     @field_validator("email")
     @classmethod

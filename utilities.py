@@ -7,7 +7,7 @@ from fastapi import UploadFile, BackgroundTasks
 from exc_helper.exc_helpers import empty_file_exc, large_file_exc, unnamed_file_exc
 from functools import lru_cache
 from config import settings
-
+import secrets
 @lru_cache
 def get_config_settings():
     return settings
@@ -72,10 +72,6 @@ async def get_httpx_session():
     async with httpx.AsyncClient() as client:
         yield client
 
-def hash_password(plaintxt_password: str):
-    hashed_password = bcrypt.hashpw(password=plaintxt_password.encode(), salt=bcrypt.gensalt())
-    return hashed_password.decode()
-
 def validate_file(file: UploadFile):
     file_size = file.size or 0
     if not file_size:
@@ -89,5 +85,9 @@ def validate_file(file: UploadFile):
     
 
 def get_background_task_manager():
-    task = BackgroundTasks()
-    return task
+    background_task_manager = BackgroundTasks()
+    return background_task_manager
+
+def generate_api_key():
+    key = secrets.token_urlsafe(32)
+    return key

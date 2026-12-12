@@ -8,7 +8,7 @@ from database.db_functions import record_log
 
 AdminLogDetail = Literal[
     "new_user",
-    "password_change",
+    "key_change",
     "up_priv",
     "down_priv",
     "deleted_user",
@@ -16,7 +16,7 @@ AdminLogDetail = Literal[
 ]
 LogDetail = Literal[
     "new_user",
-    "password_change",
+    "key_change",
     "up_priv",
     "down_priv",
     "deleted_user",
@@ -45,8 +45,8 @@ def admin_log(data: str, detail: AdminLogDetail, subject_name: str) -> LogPayloa
         #For the case where a new user is created a name has to be returned
         case "new_user":
             effect = f"New account created with name: {data}"
-        case "password_change":
-            effect = f"The following user had their password changed: {data}"
+        case "key_change":
+            effect = f"The following user had their key changed: {data}"
         case "up_priv":
             effect = f"A user has been granted administrative privileges: {data}"
         case "down_priv":
