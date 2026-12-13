@@ -100,3 +100,9 @@ def invalid_domain_exc() -> NoReturn:
                        status_code=422,
                        detail="The provided domain is invalid"
                    )
+
+def invalid_uuid_exc() -> NoReturn:
+    raise HTTPException(
+                       status_code=422,
+                       detail="The provided UUID is invalid"
+                   )

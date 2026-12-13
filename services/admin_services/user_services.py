@@ -2,13 +2,14 @@ from pyd_models import CreateUserRequest, UpdateUserRequest
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.db_functions import create_user, delete_user, update_user_username, update_user_key, update_user_email, retrieve_user_by_id, retrieve_user_by_username, retrieve_admin_users, retrieve_all_users, retrieve_users
 from utilities import generate_api_key, AsyncSessionLocal
-from exc_helper.exc_helpers import duplicate_found_exc, internal_database_exc, missing_resource_exc
+from exc_helper.exc_helpers import duplicate_found_exc, internal_database_exc, missing_resource_exc, invalid_uuid_exc
 import asyncio
 from uuid import UUID
 from datetime import datetime
 from typing import Literal
 import hashlib
-
+import uuid
+from database.db_schema import User
 async def register_user(db: AsyncSession, user: CreateUserRequest):
     key = generate_api_key()
     hashed_key = hashlib.sha256(key.encode()).hexdigest()
@@ -21,19 +22,30 @@ async def register_user(db: AsyncSession, user: CreateUserRequest):
 
     return key
 
-
-#This function searches for a specific user using an already known username. First the specific user is searched assuming that the parameter is their username, then if no result is found, the user is searched assuming the parameter is an ID
 async def find_user(db: AsyncSession, target_user: str):
-    user = await retrieve_user_by_id(db=db, user_id=target_user)
+    user: False | None | User = False # pyright: ignore[reportGeneralTypeIssues] Temporary fix
+    search_by: Literal["UUID", "USERNAME"] = "UUID"
+    try:
+        u = uuid.UUID(str(target_user))
 
-    if user is False:
-        internal_database_exc()
-    
-    if user is None:
+        if u.version != 7:
+            invalid_uuid_exc()
+
+        target_user = target_user.lower()
+    except:
+        search_by = "USERNAME"
+
+    if search_by =="UUID":
+        user = await retrieve_user_by_id(db=db, user_id=target_user)
+
+        if user is False:
+            internal_database_exc()
+
+    if search_by == "USERNAME":
         user = await retrieve_user_by_username(db=db, username=target_user)
 
-    if user is False:
-        internal_database_exc()
+        if user is False:
+            internal_database_exc()
 
     if user is None:
         missing_resource_exc()
