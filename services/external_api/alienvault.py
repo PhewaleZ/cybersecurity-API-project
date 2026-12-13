@@ -3,7 +3,7 @@ from  ipaddress import IPv4Address, IPv6Address
 import httpx
 from fastapi import UploadFile
 import asyncio
-from utilities import get_config_settings
+from utilities import get_config_settings, parse_json_response
 
 async def send_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HASH", "URL", "FILE"], client: httpx.AsyncClient, is_post: bool = False, files: dict = {} ,target_detail: str|IPv6Address|IPv4Address = "") -> tuple[bool, str|httpx.Response]:
     url = ''
@@ -56,7 +56,7 @@ async def send_request(query_type: Literal["IPV4", "IPV6", "DOMAIN", "HASH", "UR
     
         except httpx.RequestError as e:
             last_error = f"The AlienVault API request failed: {e}"
-            await asyncio.sleep(i^2)
+            await asyncio.sleep(i**2)
             continue
 
         else:
@@ -71,7 +71,11 @@ async def scan_file_hash_av(file_hash: str, httpxclient: httpx.AsyncClient) -> t
 
     if result[0]:
         assert isinstance(result[1], httpx.Response)
-        av_result = aggregate_av_results(rec_response=result[1])
+        parsed = parse_json_response(result[1])
+        if not parsed[0]:
+            return False, parsed[1]
+        assert isinstance(parsed[1], dict)
+        av_result = aggregate_av_results(payload=parsed[1])
         return (True, av_result)
     else:
         assert isinstance(result[1], str)
@@ -88,7 +92,12 @@ async def scan_file_av(file: UploadFile, httpxclient: httpx.AsyncClient) -> tupl
         return (False, response[1])
     
     assert isinstance(response[1], httpx.Response)
-    result: dict = response[1].json()
+    parsed = parse_json_response(response[1])
+    if not parsed[0]:
+        return False, parsed[1]
+
+    result = parsed[1]
+    assert isinstance(result, dict)
 
     if result.get("status", {}) == "ok":
         link = {"result_link" : "https://otx.alienvault.com/submissions/list"}
@@ -105,7 +114,11 @@ async def scan_ip_av(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.Asy
 
     if result[0]:
         assert isinstance(result[1], httpx.Response)
-        av_result = aggregate_av_results(rec_response=result[1])
+        parsed = parse_json_response(result[1])
+        if not parsed[0]:
+            return False, parsed[1]
+        assert isinstance(parsed[1], dict)
+        av_result = aggregate_av_results(payload=parsed[1])
         return (True, av_result)
     else:
         assert isinstance(result[1], str)
@@ -116,14 +129,18 @@ async def scan_domain_av(target_domain: str, httpxclient: httpx.AsyncClient) -> 
 
     if result[0]:
         assert isinstance(result[1], httpx.Response)
-        av_result = aggregate_av_results(rec_response=result[1])
+        parsed = parse_json_response(result[1])
+        if not parsed[0]:
+            return False, parsed[1]
+        assert isinstance(parsed[1], dict)
+        av_result = aggregate_av_results(payload=parsed[1])
         return (True, av_result)
     else:
         assert isinstance(result[1], str)
         return (False, result[1])
 
-def aggregate_av_results(rec_response: httpx.Response) -> dict:
-    json_rec_response = rec_response.json()
+def aggregate_av_results(payload: dict) -> dict:
+    json_rec_response = payload
     details_of_pulses = []
     pulse_info = json_rec_response.get("pulse_info") or {}
     pulses = pulse_info.get("pulses") or []
@@ -173,9 +190,13 @@ async def scan_url_av(target_url: str, httpxclient: httpx.AsyncClient) -> tuple[
         return (False, result_check[1])
     else:
         assert isinstance(result_check[1], httpx.Response)
-        result_json = result_check[1].json()
+        parsed = parse_json_response(result_check[1])
+        if not parsed[0]:
+            return False, parsed[1]
+        result_json = parsed[1]
+        assert isinstance(result_json, dict)
     if result_json.get("detail", {}) == "endpoint not found":
         return (False, "The AlienVault API could not find the requested URL endpoint.")
     else:
-        AV_result = aggregate_av_results(rec_response=result_check[1])
+        AV_result = aggregate_av_results(payload=result_json)
         return (True, AV_result)

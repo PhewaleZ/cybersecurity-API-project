@@ -3,7 +3,7 @@ import json
 from ipaddress import IPv4Address, IPv6Address
 import httpx
 import asyncio
-from utilities import get_config_settings
+from utilities import get_config_settings, parse_json_response
 
 async def make_request(
     client: httpx.AsyncClient,
@@ -51,7 +51,7 @@ async def make_request(
                     continue
 
         except httpx.RequestError as e:
-            await asyncio.sleep(i^2)
+            await asyncio.sleep(i**2)
             last_error = f"The IPinfo API request failed: {e}"
             continue
 
@@ -61,8 +61,8 @@ async def make_request(
     return (False, last_error)
 
     
-def aggregate_results(rec_response: httpx._models.Response) -> dict:
-    json_rec_response = rec_response.json()
+def aggregate_results(payload: dict) -> dict:
+    json_rec_response = payload
     
     ipinfo_results={
         "IP Address": json_rec_response.get("ip"),
@@ -80,7 +80,11 @@ async def Ipinfoscan(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.Asy
 
     if response_check[0] is True:
         assert not isinstance(response_check[1], str)
-        ipinfo_results = aggregate_results(rec_response=response_check[1])
+        parsed = parse_json_response(response_check[1])
+        if not parsed[0]:
+            return False, parsed[1]
+        assert isinstance(parsed[1], dict)
+        ipinfo_results = aggregate_results(payload=parsed[1])
         return (True, ipinfo_results)
     else:
         assert isinstance(response_check[1], str)

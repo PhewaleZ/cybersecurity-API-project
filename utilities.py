@@ -8,6 +8,7 @@ from exc_helper.exc_helpers import empty_file_exc, large_file_exc, unnamed_file_
 from functools import lru_cache
 from config import settings
 import secrets
+import json
 @lru_cache
 def get_config_settings():
     return settings
@@ -91,3 +92,15 @@ def get_background_task_manager():
 def generate_api_key():
     key = secrets.token_urlsafe(32)
     return key
+
+
+def parse_json_response(response: httpx.Response) -> tuple[bool, dict[str, Any] | str]:
+    try:
+        payload = response.json()
+    except ValueError:
+        return False, "The API server returned invalid JSON."
+
+    if not isinstance(payload, dict):
+        return False, "The API server returned an unexpected JSON structure."
+
+    return True, payload

@@ -26,7 +26,6 @@ router = APIRouter(
     prefix="/api/v2",
     dependencies=[Depends(rate_limit)],
 )
-api.include_router(router)
 
 @router.post("/scans/ipscans", tags=["scans", "IP"], summary="Allows users to conduct an IOC lookup on an IP address")
 async def scan_ip(request: IPRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager) , httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
@@ -239,7 +238,7 @@ async def search_users(
     user_id: UUID | None = None,
     created_after: datetime | None = None,
     created_before: datetime | None = None,
-    order: Literal["asc", "dsc"] | None = None,
+    order: Literal["asc", "desc", "dsc"] | None = None,
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
     user_credentials: dict = Depends(authenticate_user),

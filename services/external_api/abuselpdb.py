@@ -2,7 +2,7 @@ import json
 from ipaddress import IPv4Address, IPv6Address
 import httpx
 import asyncio
-from utilities import get_config_settings
+from utilities import get_config_settings, parse_json_response
 
 #The report_age parameter is used to determine how old the reports retrieved by abuselpdb API can, at max, be
 async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.AsyncClient ) -> tuple[bool, str|dict]:
@@ -48,18 +48,22 @@ async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.A
         
         except httpx.RequestError as e:
             last_error = f"The AbuseIPDB API request failed: {e}"
-            await asyncio.sleep(i^2)
+            await asyncio.sleep(i**2)
             continue
     
         else:
 
-            return(True, aggregate_apdb_results(rec_response=response))
+            parsed = parse_json_response(response)
+            if not parsed[0]:
+                return False, parsed[1]
+            assert isinstance(parsed[1], dict)
+            return True, aggregate_apdb_results(payload=parsed[1])
  
     return (False, last_error)
 
 
-def aggregate_apdb_results(rec_response: httpx.Response) -> dict:
-    json_rec_response= rec_response.json()
+def aggregate_apdb_results(payload: dict) -> dict:
+    json_rec_response = payload
     
     data = json_rec_response.get("data") or {}
     abpdb_score = data.get("abuseConfidenceScore")

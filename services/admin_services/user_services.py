@@ -1,7 +1,7 @@
 from pyd_models import CreateUserRequest, UpdateUserRequest
 from sqlalchemy.ext.asyncio import AsyncSession
 from database.db_functions import create_user, delete_user, update_user_username, update_user_key, update_user_email, retrieve_user_by_id, retrieve_user_by_username, retrieve_admin_users, retrieve_all_users, retrieve_users
-from utilities import generate_api_key
+from utilities import generate_api_key, AsyncSessionLocal
 from exc_helper.exc_helpers import duplicate_found_exc, internal_database_exc, missing_resource_exc
 import asyncio
 from uuid import UUID
@@ -52,7 +52,7 @@ async def query_users(db: AsyncSession,
     user_id: UUID | None = None,
     created_after: datetime | None = None,
     created_before: datetime | None = None,
-    order: Literal["asc", "dsc"] | None = None,
+    order: Literal["asc", "desc", "dsc"] | None = None,
     limit: int | None = 30,
     offset: int | None = None) -> list[dict[str,str]]:
 
@@ -81,16 +81,17 @@ async def update_user_information(db: AsyncSession, credentials: UpdateUserReque
         missing_resource_exc()
 
     for cred_key, cred_value in credentials.credentials.items():
-        tasks.append(update_credential_field(db=db, credential=cred_key, new_value=cred_value, user_id=user_id))
+        tasks.append(update_credential_field(credential=cred_key, new_value=cred_value, user_id=user_id))
 
     results = asyncio.gather(*tasks)
 
     return await results
 
-async def update_credential_field(db: AsyncSession, credential: str, new_value: str, user_id: str) -> dict:
+async def update_credential_field(credential: str, new_value: str, user_id: str) -> dict:
     match credential:
         case "username":
-            results = await update_user_username(db=db, user_id=user_id, new_username=new_value)
+            async with AsyncSessionLocal() as db:
+                results = await update_user_username(db=db, user_id=user_id, new_username=new_value)
             if results:
                 return {"Username result" : "Successfully changed"}
             else:
@@ -98,13 +99,15 @@ async def update_credential_field(db: AsyncSession, credential: str, new_value: 
         case "key":
             new_key = generate_api_key()
             key = hashlib.sha256(new_key.encode()).hexdigest()
-            results = await update_user_key(db=db, user_id=user_id, new_key=key)
+            async with AsyncSessionLocal() as db:
+                results = await update_user_key(db=db, user_id=user_id, new_key=key)
             if results:
                 return {"Key result": f"Your new key is (Discard after seeing) : {new_key}"}
             else:
                 return {"Key result": "Key change failed "}
         case "email":
-            results = await update_user_email(db=db, user_id=user_id, new_email=new_value)
+            async with AsyncSessionLocal() as db:
+                results = await update_user_email(db=db, user_id=user_id, new_email=new_value)
             if results:
                 return {"Email result": "Successfully changed"}
             else:

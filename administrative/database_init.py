@@ -4,18 +4,18 @@ from sqlalchemy.exc import IntegrityError
 from utilities import engine,AsyncSessionLocal
 from database.db_schema import Base, User
 from pyd_models import UserRole
-
+import hashlib
 
 async def initialize_database() -> None:
     username = getenv("INITIAL_USERNAME", "")
     key = getenv("INITIAL_KEY", "")
     email = getenv("INITIAL_EMAIL", "")
-
+    api_key = hashlib.sha256(key.encode())
     missing_values = [
         name
         for name, value in (
             ("INITIAL_USERNAME", username),
-            ("INITIAL_KEY", key),
+            ("INITIAL_KEY", api_key),
             ("INITIAL_EMAIL", email),
         )
         if not value

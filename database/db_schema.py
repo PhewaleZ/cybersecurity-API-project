@@ -57,7 +57,7 @@ class Log(Base):
     __tablename__ = "logs"
 
     user_id: Mapped[UUID] = mapped_column(
-        ForeignKey("users.id"),
+        ForeignKey("users.id", ondelete="SET NULL"),
         nullable=False,
         index=True)
 

@@ -88,3 +88,15 @@ def invalid_username_length_exc() -> NoReturn:
                     status_code=422,
                     detail="The provided username was too long, Maximum length is 16 characters, whitespaces are filtered out"
                 )
+
+def invalid_url_exc() -> NoReturn:
+    raise HTTPException(
+                       status_code=422,
+                       detail="The provided url is invalid"
+                   )
+
+def invalid_domain_exc() -> NoReturn:
+    raise HTTPException(
+                       status_code=422,
+                       detail="The provided domain is invalid"
+                   )

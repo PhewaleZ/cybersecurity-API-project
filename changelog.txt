@@ -27,10 +27,11 @@ Created endpoint allowing users to view their personal information
 Introduced exception helpers to increase consistency between HTTP exceptions
 Implemented more secure env file handing using pydantic's BaseSettings class
 For better security and practicality, users can not provide their own key to be hashed and used, instead an sha256 hash is generated and shown to the user
-
+Added validation for URL's and domains provided by users as a target
+Added parsing for json recieved from external API's, invalid formats are now rejected prior to a scan result being made
 PLANNED:
 continuing to refactor each endpoint
-Use high entropy server-side generated keys, instead of human chosen keys
+
 VERSION 2 TO 3
 
 DONE:

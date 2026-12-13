@@ -108,10 +108,6 @@ rate_limiter = TokenBucketRateLimiter(capacity=5.0, refill_rate=5.0)
 
 
 def _client_key(request: Request) -> str:
-    forwarded_for = request.headers.get("x-forwarded-for")
-    if forwarded_for:
-        return forwarded_for.split(",", 1)[0].strip()
-
     if request.client is not None:
         return request.client.host
 

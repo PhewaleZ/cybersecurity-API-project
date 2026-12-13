@@ -1,7 +1,7 @@
 from contextlib import asynccontextmanager
 from .db_schema import User, Log
 from sqlalchemy.ext.asyncio import AsyncSession
-from sqlalchemy import delete, update, select
+from sqlalchemy import delete, update, select, cast, String
 from sqlalchemy.exc import SQLAlchemyError, IntegrityError,NoResultFound
 from pyd_models import UserRole
 from uuid import UUID
@@ -92,11 +92,13 @@ async def retrieve_user_authorization(db: AsyncSession, username: str):
 async def delete_user(db: AsyncSession, target_username: str):
     try:
         async with _rollback_on_error(db):
-            query = delete(User).where(User.username==target_username)
-            await db.execute(query)
+            query = delete(User).where(User.username==target_username).returning(User.id)
+            result = await db.execute(query)
             await db.commit()
-    except NoResultFound:
-        return False
+
+        if not result:
+            return None
+        
     except SQLAlchemyError:
         return False
     else:
@@ -106,7 +108,7 @@ async def delete_user(db: AsyncSession, target_username: str):
 async def update_user_key(db: AsyncSession, user_id: str, new_key: str):
     try:
         async with _rollback_on_error(db):
-            query = update(User).where(User.id == user_id).values(user_key=new_key)
+            query = update(User).where(User.id == user_id).values(key=new_key)
             await db.execute(query)
             await db.commit()
     except SQLAlchemyError:
@@ -164,31 +166,38 @@ async def retrieve_users(db: AsyncSession,
     user_id: UUID | None = None,
     created_after: datetime | None = None,
     created_before: datetime | None = None,
-    order: Literal["asc", "dsc"] | None = None,
+    order: Literal["asc", "desc", "dsc"] | None = None,
     limit: int | None = 30,
     offset: int | None = None):
 
-    if name:
-        query = select(User.id, User.username, User.creation_date, User.email, User.role).where(User.username.ilike(f"%{name}%"))
-
-    if email:
-        query = select(User.id, User.username, User.creation_date, User.email, User.role).where(User.email.ilike(f"%{email}%"))
-
-    if user_id:
-        query = select(User.id, User.username, User.creation_date, User.email, User.role).where(User.id.ilike(f"%{user_id}%"))
-
-    if created_after:
-        query = select(User.id, User.username, User.creation_date, User.email, User.role).where(User.creation_date > created_after)
-
-    if created_before:
-        query = select(User.id, User.username, User.creation_date, User.email, User.role).where(User.creation_date < created_before)
-
     try:
         async with _rollback_on_error(db):
-            query = query.order_by(User.creation_date.asc()) if order == "asc" else query.order_by(User.creation_date.dsc()) # pyright: ignore[reportPossiblyUnboundVariable]
-            
-            #At the beginning of the endpoint a default offset is provided if no value for the offset field is provided by the user.
-            query = query.limit(limit=limit).offset(offset=offset)
+            query = select(User.id, User.username, User.creation_date, User.email, User.role)
+
+            if name:
+                escaped_name = name.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                query = query.where(User.username.ilike(f"%{escaped_name}%", escape="\\"))
+
+            if email:
+                escaped_email = email.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                query = query.where(User.email.ilike(f"%{escaped_email}%", escape="\\"))
+
+            if user_id:
+                escaped_user_id = str(user_id).replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+                query = query.where(cast(User.id, String).ilike(f"%{escaped_user_id}%", escape="\\"))
+
+            if created_after:
+                query = query.where(User.creation_date >= created_after)
+
+            if created_before:
+                query = query.where(User.creation_date <= created_before)
+
+            if order == "asc":
+                query = query.order_by(User.creation_date.asc())
+            else:
+                query = query.order_by(User.creation_date.desc())
+
+            query = query.limit(limit).offset(offset)
             result = await db.execute(query)
             result = result.mappings().all()
     except SQLAlchemyError:

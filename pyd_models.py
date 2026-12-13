@@ -1,9 +1,9 @@
 from pydantic import BaseModel, field_validator, Field
 from ipaddress import IPv4Address, IPv6Address
-from exc_helper.exc_helpers import invalid_email_exc, no_valid_credentials_exc, no_valid_engine_exc, invalid_ip_address_exc,invalid_username_length_exc
+from exc_helper.exc_helpers import invalid_email_exc, no_valid_credentials_exc, no_valid_engine_exc, invalid_ip_address_exc,invalid_username_length_exc, invalid_url_exc, invalid_domain_exc
 from email_validator import validate_email, EmailNotValidError
 from enum import Enum
-
+import validators
 class IPRequest(BaseModel):
     target_ip: IPv4Address | IPv6Address
     scan_engines : list[str] = []
@@ -79,7 +79,15 @@ class FileRequest(BaseModel):
 class URLRequest(BaseModel):
     target_url: str
     scan_engines: list[str]
-        
+
+    @field_validator("target_url")
+    @classmethod
+    def check_target_url(cls, url: str):
+        if not validators.url(url):
+            invalid_url_exc()
+
+        return url
+    
     @field_validator("scan_engines")
     @classmethod
     def check_scan_engines(cls, scan_engines:list[str]):
@@ -101,6 +109,14 @@ class DomainRequest(BaseModel):
     target_domain: str
     scan_engines: list[str]
 
+    @field_validator("target_domain")
+    @classmethod
+    def check_target(cls, target_domain: str):
+        if not validators.domain(target_domain):
+            invalid_domain_exc()
+
+        return target_domain
+    
     @field_validator("scan_engines")
     @classmethod
     def check_scan_engines(cls, scan_engines: list[str]):
@@ -131,7 +147,8 @@ class CreateUserRequest(BaseModel):
     def check_username(cls, username: str):
         if len(username.replace(" ", "")) >16 or len(username.replace(" ", "")) < 7:
            invalid_username_length_exc()
-    
+
+        return username
     @field_validator("email")
     @classmethod
     def check_email(cls, email: str):

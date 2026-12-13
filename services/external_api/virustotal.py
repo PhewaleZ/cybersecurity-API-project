@@ -3,7 +3,7 @@ from typing import Literal
 import asyncio
 import httpx
 from fastapi import UploadFile
-from utilities import get_config_settings
+from utilities import get_config_settings, parse_json_response
 
 def _ratio(numerator: int, denominator: int) -> float:
     if denominator <= 0:
@@ -14,7 +14,13 @@ def _ratio(numerator: int, denominator: int) -> float:
 def _response_json(response: httpx.Response | dict) -> dict:
     if isinstance(response, dict):
         return response
-    return response.json()
+
+    parsed = parse_json_response(response)
+    if not parsed[0]:
+        return {}
+
+    assert isinstance(parsed[1], dict)
+    return parsed[1]
 
 async def send_request(url: str, headers: dict, client: httpx.AsyncClient, payload: dict | None = None, is_post_request: bool = False, files: dict | None = None) -> tuple[bool, str | httpx.Response]:
     last_error = "Unknown"
@@ -53,7 +59,7 @@ async def send_request(url: str, headers: dict, client: httpx.AsyncClient, paylo
                     continue
 
         except httpx.RequestError as e:
-            await asyncio.sleep(i^2)
+            await asyncio.sleep(i**2)
             last_error = f"The VirusTotal API request failed: {e}"
             continue
 
@@ -82,7 +88,11 @@ async def scan_ip_domain_vt(target: IPv4Address | IPv6Address| str, scan_type: L
 
     if request_check[0]:
         assert not isinstance(request_check[1], str)
-        virus_total_res = aggregate_vt_results_ip_file_domain(rec_response=request_check[1], target_name=target) 
+        parsed = parse_json_response(request_check[1])
+        if not parsed[0]:
+            return False, parsed[1]
+        assert isinstance(parsed[1], dict)
+        virus_total_res = aggregate_vt_results_ip_file_domain(rec_response=parsed[1], target_name=target) 
         return (True, virus_total_res)
     else:
         return (False, request_check[1]) # pyright: ignore[reportReturnType]
@@ -142,7 +152,11 @@ async def scan_file_hash_vt(file_hash: str, httpxclient: httpx.AsyncClient) -> t
     #NOTE:if the first index is true, then a response.Request was returned, not a string
     if request_check[0]:
         assert not isinstance(request_check[1], str)
-        virus_total_res = aggregate_vt_results_filehash(rec_response=request_check[1], file_hash=file_hash)
+        parsed = parse_json_response(request_check[1])
+        if not parsed[0]:
+            return False, parsed[1]
+        assert isinstance(parsed[1], dict)
+        virus_total_res = aggregate_vt_results_filehash(rec_response=parsed[1], file_hash=file_hash)
         return(True, virus_total_res) 
     else:
         return (False, request_check[1])  # pyright: ignore[reportReturnType]
@@ -163,7 +177,11 @@ async def scan_file_vt(file: UploadFile, httpxclient: httpx.AsyncClient) -> tupl
 
     assert isinstance(request_check[1], httpx.Response)
 
-    response: dict = request_check[1].json()
+    parsed = parse_json_response(request_check[1])
+    if not parsed[0]:
+        return False, parsed[1]
+    assert isinstance(parsed[1], dict)
+    response = parsed[1]
 
     analysis_id = response.get("data", {}).get("id", {})
 
@@ -189,7 +207,13 @@ async def scan_file_vt(file: UploadFile, httpxclient: httpx.AsyncClient) -> tupl
             continue
         else:
             assert isinstance(request_check[1], httpx.Response)
-            response = _response_json(request_check[1])
+            parsed = parse_json_response(request_check[1])
+            if not parsed[0]:
+                last_status = parsed[1]
+                await asyncio.sleep(8)
+                continue
+            assert isinstance(parsed[1], dict)
+            response = parsed[1]
 
         status = (
             response.get("data", {}).get("attributes", {}).get("status")
@@ -301,8 +325,15 @@ async def scan_url_vt(target: str, httpxclient: httpx.AsyncClient) ->tuple[bool,
     
     else:
         assert not isinstance(request_check[1], str)
-        ret_result_id = _response_json(request_check[1])
-        analysis_id = ret_result_id["data"]["id"]
+        parsed = parse_json_response(request_check[1])
+        if not parsed[0]:
+            return False, parsed[1]
+        assert isinstance(parsed[1], dict)
+        ret_result_id = parsed[1]
+        data = ret_result_id.get("data")
+        if not isinstance(data, dict) or not isinstance(data.get("id"), str):
+            return False, "The VirusTotal API returned an unexpected JSON structure."
+        analysis_id = data["id"]
 
     last_status = ''
     #This is the part which attempts to retrieve the analysis
@@ -321,7 +352,13 @@ async def scan_url_vt(target: str, httpxclient: httpx.AsyncClient) ->tuple[bool,
             continue
         else:
             assert not isinstance(request_check[1], str)
-            response = _response_json(request_check[1])
+            parsed = parse_json_response(request_check[1])
+            if not parsed[0]:
+                last_status = parsed[1]
+                await asyncio.sleep(8)
+                continue
+            assert isinstance(parsed[1], dict)
+            response = parsed[1]
 
         status = (
             response.get("data", {}).get("attributes", {}).get("status")

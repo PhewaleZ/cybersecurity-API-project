@@ -2,7 +2,7 @@ from database.db_functions import retrieve_user_by_key
 from fastapi import Header
 from exc_helper.exc_helpers import authentication_exc, internal_database_exc
 from sqlalchemy.ext.asyncio import AsyncSession
-from utilities import get_db, generate_api_key
+from utilities import get_db
 from fastapi import Depends
 from database.db_schema import User
 import hashlib
