@@ -1,7 +1,5 @@
 from typing import Any, Literal, TypedDict
-
 from sqlalchemy.ext.asyncio import AsyncSession
-
 from database.db_schema import Log
 from database.db_functions import record_log
 
@@ -76,7 +74,7 @@ async def create_log(
     db: AsyncSession,
     scan_result: dict[str, Any] | None = None,
     admin_data: str = "",
-) -> bool:
+) -> None:
     if log_type == "administrative":
         if log_detail == "standard_scan":
             raise ValueError("Administrative logs require an administrative 'log_detail'")
@@ -89,5 +87,5 @@ async def create_log(
         log = scan_log(subject_name=subject_name, scan_result=scan_result)
 
     log_obj = Log(user_id=subject_id, data=log)
-    return await record_log(db=db, log_obj=log_obj)
     
+    await record_log(db=db, log_obj=log_obj)

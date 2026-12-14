@@ -21,7 +21,9 @@ Implemented token bucket based rate limiting
 Administrators can pull a users information the through the url
 The "is_admin" column of the users table has been replaced with role
 Added creation date to users table
-Added database indexing on the user id field
+Added database indexing on the key field of the users table,
+Added database indexing on the user_id field of the logs table,
+user_id in the logs table is no longer a foreign key, this is to allow the fields data in a row to be preserved even if a user is deleted
 Users information can now be queried through an endpoint
 Created endpoint allowing users to view their personal information
 Introduced exception helpers to increase consistency between HTTP exceptions

@@ -8,7 +8,7 @@ from exc_helper.exc_helpers import empty_file_exc, large_file_exc, unnamed_file_
 from functools import lru_cache
 from config import settings
 import secrets
-import json
+
 @lru_cache
 def get_config_settings():
     return settings

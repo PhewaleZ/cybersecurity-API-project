@@ -1,5 +1,3 @@
-import requests
-import json
 from ipaddress import IPv4Address, IPv6Address
 import httpx
 import asyncio

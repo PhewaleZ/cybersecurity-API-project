@@ -1,40 +1,25 @@
 import asyncio
-from os import getenv
 from sqlalchemy.exc import IntegrityError
-from utilities import engine,AsyncSessionLocal
+from utilities import engine,AsyncSessionLocal, get_config_settings
 from database.db_schema import Base, User
 from pyd_models import UserRole
 import hashlib
 
 async def initialize_database() -> None:
-    username = getenv("INITIAL_USERNAME", "")
-    key = getenv("INITIAL_KEY", "")
-    email = getenv("INITIAL_EMAIL", "")
+    username = get_config_settings().INITIAL_USERNAME
+    key = get_config_settings().INITIAL_KEY
+    email = get_config_settings().INITIAL_EMAIL
     api_key = hashlib.sha256(key.encode())
-    missing_values = [
-        name
-        for name, value in (
-            ("INITIAL_USERNAME", username),
-            ("INITIAL_KEY", api_key),
-            ("INITIAL_EMAIL", email),
-        )
-        if not value
-    ]
-    if missing_values:
-        raise ValueError(f"Missing required environment values: {', '.join(missing_values)}")
 
-    if len(username) >= 15:
-        raise ValueError("INITIAL_USERNAME must be shorter than 15 characters")
+    #The env's existence is checked prior to this point
 
-
-        
     async with engine.begin() as connection:
         await connection.run_sync(Base.metadata.create_all)
 
     async with AsyncSessionLocal() as db:
         user = User(
             username=username,
-            key=key,
+            key=api_key,
             email=email,
             role=UserRole.ADMIN,
         )
@@ -46,8 +31,7 @@ async def initialize_database() -> None:
             print("The credentials provided in the database already exist")
             await db.rollback()
 
-    print("Tables have been created\n" \
-    "WARNING: Ensure that after the creation of this first account, A new account is created and this is deleted ")
+    print("Tables have been created")
 
 if __name__ == "__main__":
     try:

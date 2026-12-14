@@ -11,12 +11,14 @@ async def authenticate_user(db: AsyncSession = Depends(get_db), APIKey: str = He
     key = hashlib.sha256(APIKey.encode()).hexdigest()
     user_in_db = await retrieve_user_by_key(db=db, key=key)
 
-    if user_in_db is False:
+    if not user_in_db[0] and user_in_db[1] == "DATABASE_ERROR":
         internal_database_exc()
-    
-    if not isinstance(user_in_db, User):
+
+    if not user_in_db[0] and user_in_db[1] == "NOT_FOUND_ERROR":
         authentication_exc()
+
+    assert isinstance(user_in_db[1], User)
+    user = user_in_db[1]
     
-    assert user_in_db is not None
-    return {"username": user_in_db.username, "user_id": user_in_db.id, "role": user_in_db.role}
+    return {"username": user.username, "user_id": user.id, "role": user.role}
 

@@ -1,10 +1,10 @@
 from fastapi import HTTPException
-from typing import NoReturn
+from typing import NoReturn, Literal
 
 def missing_resource_exc() -> NoReturn:
     raise HTTPException(
         status_code=404,
-        detail="The expected resource has not been found"
+        detail="The expected resource could not been found"
     )
 
 def internal_database_exc() -> NoReturn:
@@ -16,13 +16,13 @@ def internal_database_exc() -> NoReturn:
 def duplicate_found_exc() -> NoReturn:
     raise HTTPException(
         status_code=409,
-        detail="Duplicate credentials, verify email and username"
+        detail=f"Duplicate credentials, verify the email and username provided"
     )
 
 def authorization_exc() -> NoReturn:
     raise HTTPException(
         status_code=403,
-        detail="You are not authorized"
+        detail="You are not authorized to perform such an action"
     )
 
 def authentication_exc() -> NoReturn:

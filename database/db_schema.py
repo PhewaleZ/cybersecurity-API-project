@@ -24,13 +24,13 @@ class User(Base):
         primary_key=True,
         default=uuid7,
         unique=True,
-        index=True
     )
 
     key: Mapped[str] = mapped_column(
         String(255),
         nullable=False,
-        unique=False
+        unique=False,
+        index=True
     )
 
     role: Mapped[UserRole] = mapped_column(
@@ -57,7 +57,6 @@ class Log(Base):
     __tablename__ = "logs"
 
     user_id: Mapped[UUID] = mapped_column(
-        ForeignKey("users.id", ondelete="SET NULL"),
         nullable=False,
         index=True)
 
