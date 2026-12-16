@@ -1,12 +1,11 @@
-import json
 from ipaddress import IPv4Address, IPv6Address
 import httpx
 import asyncio
 from utilities import get_config_settings, parse_json_response
 
-#The report_age parameter is used to determine how old the reports retrieved by abuselpdb API can, at max, be
-async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.AsyncClient ) -> tuple[bool, str|dict]:
+async def send_request(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.AsyncClient) -> tuple[bool, str|httpx.Response]:
     last_error = ""
+        
     API_KEY = get_config_settings().ABUSELPDB_API_KEY
 
     url = 'https://api.abuseipdb.com/api/v2/check'
@@ -42,25 +41,35 @@ async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.A
                 case 400 | 401 | 404:
                     return (False, f"The AbuseIPDB API request failed: {e}")
                 case _:
-                    last_error = f"The AbuseIPDB API request failed with HTTP {e.response.status_code}: {e.response.reason_phrase}."
-                    await asyncio.sleep(5)
+                    last_error = f"The AbuseIPDB API request failed: {e.response.status_code}: {e.response.reason_phrase}."
+                    await asyncio.sleep(i**2)
                     continue
         
         except httpx.RequestError as e:
             last_error = f"The AbuseIPDB API request failed: {e}"
             await asyncio.sleep(i**2)
             continue
-    
         else:
+            return (True, response)
 
-            parsed = parse_json_response(response)
-            if not parsed[0]:
-                return False, parsed[1]
-            assert isinstance(parsed[1], dict)
-            return True, aggregate_apdb_results(payload=parsed[1])
- 
     return (False, last_error)
+     
+async def scan_ip_apdb(target_ip: IPv6Address| IPv4Address, httpxclient: httpx.AsyncClient) -> tuple[bool, str|dict]:
 
+    response_check = await send_request(target_ip=target_ip, httpxclient=httpxclient)
+
+    if response_check[0]:
+        assert not isinstance(response_check[1], str)
+        parsed = parse_json_response(response_check[1])
+        if not parsed[0]:
+            return (False, parsed[1])
+        assert isinstance(parsed[1], dict)
+        apbd_results = aggregate_apdb_results(payload=parsed[1])
+        return (True, apbd_results)
+    else:
+        assert isinstance(response_check[1], str)
+        return (False, response_check[1])
+    
 
 def aggregate_apdb_results(payload: dict) -> dict:
     json_rec_response = payload

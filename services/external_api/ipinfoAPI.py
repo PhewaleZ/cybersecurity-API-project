@@ -3,23 +3,15 @@ import httpx
 import asyncio
 from utilities import get_config_settings, parse_json_response
 
-async def make_request(
-    client: httpx.AsyncClient,
-    API_KEY: str,
-    is_own_ip: bool,
-    target_ip: IPv4Address | IPv6Address
-) -> tuple[bool, str | httpx.Response]:
-
+async def send_request(httpxclient: httpx.AsyncClient, target_ip: IPv4Address | IPv6Address) -> tuple[bool, str | httpx.Response]:
+    API_KEY = get_config_settings().IPINFO_API_KEY
     last_error = ''
-
-    if not is_own_ip:
-        url = f"https://api.ipinfo.io/lite/{target_ip}?token={API_KEY}"
-    else:
-        url = f"https://api.ipinfo.io/lite/me?token={API_KEY}"
+    
+    url = f"https://api.ipinfo.io/lite/{target_ip}?token={API_KEY}"
 
     for i in range(4):
         try:
-            response = await client.get(url=url, timeout=8)
+            response = await httpxclient.get(url=url, timeout=8)
             response.raise_for_status()
 
         except httpx.TimeoutException:
@@ -42,10 +34,8 @@ async def make_request(
                     return (False, f"The IPinfo API request failed: {e}")
 
                 case _:
-                    last_error = (
-                        f"The IPinfo API request failed with HTTP {e.response.status_code}: "
-                        f"{e.response.reason_phrase}."
-                    )
+                    last_error = f"The IPinfo API request failed with HTTP {e.response.status_code}:{e.response.reason_phrase}."
+                    await asyncio.sleep(i**2)
                     continue
 
         except httpx.RequestError as e:
@@ -72,15 +62,14 @@ def aggregate_results(payload: dict) -> dict:
     return ipinfo_results
 
 async def Ipinfoscan(target_ip: IPv4Address| IPv6Address, httpxclient: httpx.AsyncClient) -> tuple[bool, str| dict ]:
-    API_KEY = get_config_settings().IPINFO_API_KEY
     
-    response_check = await make_request(API_KEY=API_KEY, is_own_ip=False, target_ip=target_ip, client=httpxclient)
+    response_check = await send_request(target_ip=target_ip, httpxclient=httpxclient)
 
-    if response_check[0] is True:
+    if response_check[0]:
         assert not isinstance(response_check[1], str)
         parsed = parse_json_response(response_check[1])
         if not parsed[0]:
-            return False, parsed[1]
+            return (False, parsed[1])
         assert isinstance(parsed[1], dict)
         ipinfo_results = aggregate_results(payload=parsed[1])
         return (True, ipinfo_results)
