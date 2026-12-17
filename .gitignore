@@ -2,8 +2,11 @@
 .git
 __pycache__
 services/__pycache__
+services/admin_services/__pycache__
+services/external_api/__pycache__
 database/__pycache__
 .vscode
 administrative/__pycache__
 services/testing.py
+exc_helper/__pycache__
 
