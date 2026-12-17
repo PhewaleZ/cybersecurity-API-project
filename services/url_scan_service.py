@@ -9,22 +9,22 @@ async def scan_url_service(scan_engines: list[str], target: str, httpxclient: As
     async with httpxclient as client:
         for engine in scan_engines:
             match engine:
-                case "virustotal":
-                    tasks.append(execute_url_scan(target=target, httpxclient=client, engine="virustotal"))
-                case "alienvault":
-                    tasks.append(execute_url_scan(target=target,httpxclient=client, engine="alienvault" ))
+                case "VIRUSTOTAL":
+                    tasks.append(execute_url_scan(target=target, httpxclient=client, engine="VIRUSTOTAL"))
+                case "ALIENVAULT":
+                    tasks.append(execute_url_scan(target=target,httpxclient=client, engine="ALIENVAULT" ))
 
         results = asyncio.gather(*tasks)
     return await results
 
-async def execute_url_scan(target: str, httpxclient: AsyncClient, engine: Literal["virustotal", "alienvault"]):
+async def execute_url_scan(target: str, httpxclient: AsyncClient, engine: Literal["VIRUSTOTAL", "ALIENVAULT"]):
     result = {}
     match engine:
-        case "virustotal":
+        case "VIRUSTOTAL":
             result = await scan_url_vt(target=target, httpxclient=httpxclient)
             result = scan_response_template(result=result, service="Virustotal", scan_type="URL")
             
-        case "alienvault":
+        case "ALIENVAULT":
             result = await scan_url_av(target_url=target, httpxclient=httpxclient)
             result = scan_response_template(result=result, service="Alienvault", scan_type="URL")
 

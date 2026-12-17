@@ -7,39 +7,40 @@ from httpx import AsyncClient
 import asyncio
 from utilities import scan_response_template
 from typing import Literal
+
 async def scan_ip_service(scan_engines: list[str], target: IPv6Address|IPv4Address, httpxclient: AsyncClient) -> list[dict]:
     tasks = []
     async with httpxclient as client:
-        tasks.append(execute_ip_scan(target=target, httpxclient=client, engine="ipinfo"))
+        tasks.append(execute_ip_scan(target=target, httpxclient=client, engine="IPINFO"))
         for engine in scan_engines:
             match engine:
-                case "virustotal":
-                    tasks.append(execute_ip_scan(target=target, httpxclient=client, engine="virustotal"))
-                case "abuselpdb":
-                    tasks.append(execute_ip_scan(target=target, httpxclient=client, engine="abuselpdb"))
-                case "alienvault":
-                    tasks.append(execute_ip_scan(target=target, httpxclient=client, engine="alienvault"))
+                case "VIRUSTOTAL":
+                    tasks.append(execute_ip_scan(target=target, httpxclient=client, engine="VIRUSTOTAL"))
+                case "ABUSELPDB":
+                    tasks.append(execute_ip_scan(target=target, httpxclient=client, engine="ABUSELPDB"))
+                case "ALIENVAULT":
+                    tasks.append(execute_ip_scan(target=target, httpxclient=client, engine="ALIENVAULT"))
 
         results = asyncio.gather(*tasks)
 
     return await results
 
-async def execute_ip_scan(target: IPv6Address|IPv4Address, httpxclient: AsyncClient, engine: Literal["virustotal", "abuselpdb", "alienvault", "ipinfo"]):
+async def execute_ip_scan(target: IPv6Address|IPv4Address, httpxclient: AsyncClient, engine: Literal["VIRUSTOTAL", "ABUSELPDB", "ALIENVAULT", "IPINFO"]):
     result = {}
     match engine:
-        case "virustotal":
+        case "VIRUSTOTAL":
             result = await scan_ip_domain_vt(target=target, scan_type="IP", httpxclient=httpxclient)
             result = scan_response_template(result=result, service="Virustotal", scan_type="IPaddress")
             
-        case "abuselpdb":
+        case "ABUSELPDB":
             result = await scan_ip_apdb(target_ip=target, httpxclient=httpxclient)
             result = scan_response_template(result=result, service="AbuselPDB", scan_type="IPaddress")
             
-        case "alienvault":
+        case "ALIENVAULT":
             result = await scan_ip_av(target_ip=target, httpxclient=httpxclient)
             result = scan_response_template(result=result, service="Alienvault", scan_type="IPaddress")
 
-        case "ipinfo":
+        case "IPINFO":
             result = await Ipinfoscan(target_ip=target, httpxclient=httpxclient)
             result = scan_response_template(result=result, service="Ipinfo", scan_type="IPaddress")
 

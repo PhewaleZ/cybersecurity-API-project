@@ -27,7 +27,7 @@ class IPRequest(BaseModel):
                 continue
 
             if option.lower() in aval_scan_options:
-                corrected_scan_engines.append(option.lower())
+                corrected_scan_engines.append(option.upper())
 
         if not corrected_scan_engines:
             no_valid_engine_exc()
@@ -48,7 +48,7 @@ class FileHashRequest(BaseModel):
                 continue
             
             if option.lower() in aval_scan_options:
-                corrected_scan_engines.append(option.lower())
+                corrected_scan_engines.append(option.upper())
 
         if not corrected_scan_engines:
             no_valid_engine_exc()
@@ -69,7 +69,7 @@ class FileRequest(BaseModel):
                 continue
             
             if option.lower() in aval_scan_options:
-                corrected_scan_engines.append(option.lower())
+                corrected_scan_engines.append(option.upper())
 
         if not corrected_scan_engines:
             no_valid_engine_exc()
@@ -98,7 +98,7 @@ class URLRequest(BaseModel):
                 continue
             
             if option.lower() in aval_scan_options:
-                corrected_scan_engines.append(option.lower())
+                corrected_scan_engines.append(option.upper())
 
         if not corrected_scan_engines:
             no_valid_engine_exc()
@@ -127,7 +127,7 @@ class DomainRequest(BaseModel):
                 continue
             
             if option.lower() in aval_scan_options:
-                corrected_options.append(option.lower())
+                corrected_options.append(option.upper())
         
         if not corrected_options:
             no_valid_engine_exc()
