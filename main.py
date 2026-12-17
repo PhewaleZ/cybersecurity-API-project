@@ -1,5 +1,5 @@
 from fastapi import FastAPI, Depends, APIRouter, BackgroundTasks, UploadFile, Query
-from utilities import _write_log_in_background, get_db, get_httpx_session, validate_file, get_background_task_manager
+from utilities import _write_log_in_background, get_db, get_httpx_session, validate_file
 from services.ip_scan_service import scan_ip_service
 from services.domain_scan_service import scan_domain_service
 from services.admin_services.security_service import authenticate_user
@@ -28,7 +28,8 @@ router = APIRouter(
 )
 
 @router.post("/scans/ipscans", tags=["scans", "IP"], summary="Allows users to conduct an IOC lookup on an IP address")
-async def scan_ip(request: IPRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager) , httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+async def scan_ip(request: IPRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
 
@@ -51,7 +52,7 @@ async def scan_ip(request: IPRequest, background_tasks: BackgroundTasks = Depend
 
 
 @router.post("/scans/filescans/hashes", tags=["scans", "file"], summary="Allows users to conduct an IOC lookup on a file hash")
-async def scan_file_hash(request: FileHashRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+async def scan_file_hash(request: FileHashRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
 
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
@@ -73,7 +74,8 @@ async def scan_file_hash(request: FileHashRequest, background_tasks: BackgroundT
     return {"Results": results}
 
 @router.post("/scans/filescans/files", tags=["scans", "file"], summary="Allows users to upload a file and have it sent to external API's ")
-async def scan_file(file: UploadFile, request:FileRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user), httpxclient: httpx.AsyncClient = Depends(get_httpx_session)):
+async def scan_file(file: UploadFile, request:FileRequest, background_tasks: BackgroundTasks, user_credentials: dict = Depends(authenticate_user), httpxclient: httpx.AsyncClient = Depends(get_httpx_session)):
+    
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
 
@@ -98,7 +100,8 @@ async def scan_file(file: UploadFile, request:FileRequest, background_tasks: Bac
     
 
 @router.post("/scans/urlscans", tags=["scans", "url"], summary="Allows users to conduct an IOC lookup on a URL")
-async def scan_url(request: URLRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+async def scan_url(request: URLRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+
     current_username = user_credentials.get("username")
     current_user_id = user_credentials.get("user_id")
 
@@ -119,7 +122,8 @@ async def scan_url(request: URLRequest, background_tasks: BackgroundTasks = Depe
     return {"Results": results}
 
 @router.post("/scans/domainscans", tags=["scans", "domain"], summary="Allows users to conduct an IOC lookup on a domain")
-async def scan_domain(request: DomainRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+async def scan_domain(request: DomainRequest, background_tasks: BackgroundTasks, httpxclient: httpx.AsyncClient = Depends(get_httpx_session), user_credentials: dict = Depends(authenticate_user)):
+
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
 
@@ -141,11 +145,11 @@ async def scan_domain(request: DomainRequest, background_tasks: BackgroundTasks 
 
 
 @router.post("/admin/users", tags=["administrative", "user management"], summary="Allows an admin user to create a new user")
-async def create_user(request: CreateUserRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
+async def create_user(request: CreateUserRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
 
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
-    current_user_role: UserRole | None = user_credentials.get("role")
+    current_user_role = user_credentials.get("role")
 
     if current_user_role != UserRole.ADMIN:
         authorization_exc()
@@ -171,10 +175,11 @@ async def create_user(request: CreateUserRequest, background_tasks: BackgroundTa
                       }
 
 @router.patch("/admin/users", tags=["administrative", "user management"], summary="Allows an admin user to update their own credentials or another user's credentials")
-async def update_credentials(request: UpdateUserRequest, background_tasks: BackgroundTasks = Depends(get_background_task_manager), db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
+async def update_credentials(request: UpdateUserRequest, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
+
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
-    current_user_role: UserRole | None = user_credentials.get("role")
+    current_user_role = user_credentials.get("role")
 
     if current_user_role != UserRole.ADMIN:
         authorization_exc()
@@ -196,11 +201,11 @@ async def update_credentials(request: UpdateUserRequest, background_tasks: Backg
     return {"Results": results}
 
 @router.delete("/admin/users/{target_username}", tags=["administrative", "user management"], summary="Allows an admin user to delete a user")
-async def delete_user(target_username: str, background_tasks: BackgroundTasks = Depends(get_background_task_manager), db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
+async def delete_user(target_username: str, background_tasks: BackgroundTasks, db: AsyncSession = Depends(get_db), user_credentials: dict = Depends(authenticate_user)):
     
     current_user_id = user_credentials.get("user_id")
     current_username = user_credentials.get("username")
-    current_user_role: UserRole | None = user_credentials.get("role")
+    current_user_role = user_credentials.get("role")
 
     if current_user_role != UserRole.ADMIN:
         authorization_exc()
@@ -223,7 +228,8 @@ async def delete_user(target_username: str, background_tasks: BackgroundTasks = 
 #user can be an ID or username
 @router.get("/admin/users/{target_user}", tags=["administrative", "user management"], summary="Allows an admin to retrieve a users information")
 async def view_user(target_user:str, user_credentials: dict = Depends(authenticate_user), db: AsyncSession = Depends(get_db)):
-    current_user_role: UserRole | None = user_credentials.get("role")
+
+    current_user_role = user_credentials.get("role")
     if current_user_role != UserRole.ADMIN:
         authorization_exc()
     
@@ -242,8 +248,8 @@ async def search_users(
     limit: int = Query(default=20, ge=1, le=50),
     offset: int = Query(default=0, ge=0),
     user_credentials: dict = Depends(authenticate_user),
-    db: AsyncSession = Depends(get_db)
-):
+    db: AsyncSession = Depends(get_db)):
+    
     current_user_role: UserRole | None = user_credentials.get("role")
     if current_user_role != UserRole.ADMIN:
         authorization_exc()
@@ -254,7 +260,8 @@ async def search_users(
 
 @router.get("/admin", tags = ["administrative"], summary="Retrieves all users with administrative privileges")
 async def view_all_administrators(user_credentials: dict = Depends(authenticate_user), db: AsyncSession = Depends(get_db)):
-    current_user_role: UserRole | None = user_credentials.get("role")
+
+    current_user_role = user_credentials.get("role")
     if current_user_role != UserRole.ADMIN:
         authorization_exc()
 
@@ -264,6 +271,7 @@ async def view_all_administrators(user_credentials: dict = Depends(authenticate_
 
 @router.get("/admin/users/profile", tags=["user management"], summary="Retrieves the credentials of the user")
 async def view_own_credentials(user_credentials: dict = Depends(authenticate_user), db: AsyncSession = Depends(get_db)):
+
     current_user_id = user_credentials.get("user_id")
 
     assert current_user_id is not None
@@ -276,7 +284,8 @@ async def view_own_credentials(user_credentials: dict = Depends(authenticate_use
 
 @router.get("/admin/logs", tags=["administrative", "logging"], summary="Retrieves all logs from the database")
 async def view_all_logs(user_credentials: dict = Depends(authenticate_user), db: AsyncSession = Depends(get_db)):
-    current_user_role: UserRole | None = user_credentials.get("role")
+    
+    current_user_role = user_credentials.get("role")
     if current_user_role != UserRole.ADMIN:
         authorization_exc()
 
@@ -286,7 +295,7 @@ async def view_all_logs(user_credentials: dict = Depends(authenticate_user), db:
 
 @router.get("/admin/logs/{target_username}",tags=["administrative", "logging"], summary="Retrieves logs from a the user specified in the URL from the database")
 async def view_user_logs(target_username:str, user_credentials: dict = Depends(authenticate_user), db: AsyncSession = Depends(get_db)):
-    current_user_role: UserRole | None = user_credentials.get("role")
+    current_user_role= user_credentials.get("role")
     if current_user_role != UserRole.ADMIN:
         authorization_exc()
     

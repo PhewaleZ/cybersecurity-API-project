@@ -149,6 +149,7 @@ class CreateUserRequest(BaseModel):
            invalid_username_length_exc()
 
         return username
+    
     @field_validator("email")
     @classmethod
     def check_email(cls, email: str):

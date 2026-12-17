@@ -33,7 +33,7 @@ async def execute_file_hash_scan(target: str, httpxclient: AsyncClient, engine: 
 
     return result
 
-async def scan_file_service(scan_engines: list[str], file: UploadFile, httpxclient: AsyncClient):
+async def scan_file_service(scan_engines: list[str], file: UploadFile, httpxclient: AsyncClient) -> list[dict]:
     tasks = []
 
     for engine in scan_engines:
@@ -45,7 +45,7 @@ async def scan_file_service(scan_engines: list[str], file: UploadFile, httpxclie
 
     results = asyncio.gather(*tasks)
 
-    return results
+    return await results
 
 async def execute_file_scan(file: UploadFile, httpxclient: AsyncClient, engine: Literal["ALIENVAULT", "VIRUSTOTAL"]):
     result = {}

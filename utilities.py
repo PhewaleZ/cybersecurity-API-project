@@ -84,11 +84,6 @@ def validate_file(file: UploadFile):
     if not file.filename:
         unnamed_file_exc()
     
-
-def get_background_task_manager():
-    background_task_manager = BackgroundTasks()
-    return background_task_manager
-
 def generate_api_key():
     key = secrets.token_urlsafe(32)
     return key
